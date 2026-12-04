@@ -144,7 +144,7 @@ streamlit run app.py
 
 ## Tools
 
-Python, pandas, numpy, scipy, Streamlit, Plotly (Python and JS), PyYAML, python-dotenv, Petrinex public API, AER ST53, EIA public API, GitHub Actions, Cloudflare Pages, Power BI.
+Python, pandas, numpy, scipy, Streamlit, Plotly (Python and JS), PyYAML, python-dotenv, Petrinex public API, AER ST53, EIA public API, GitHub Actions, Cloudflare Workers, Power BI.
 
 ## Data license
 
