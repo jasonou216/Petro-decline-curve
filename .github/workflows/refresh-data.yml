@@ -41,6 +41,15 @@ jobs:
       EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '0 12 20 * *' && 'full' || 'site') }}
     steps:
+      # Without the key, economics.py falls back to config.yaml's dated price,
+      # which would quietly overwrite live numbers with a stale one.
+      - name: Require EIA_API_KEY
+        run: |
+          if [ -z "$EIA_API_KEY" ]; then
+            echo "::error::Add an EIA_API_KEY repository secret (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           ref: main
