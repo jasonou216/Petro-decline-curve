@@ -52,20 +52,12 @@ flowchart TB
     EconomicsPy --> EconFull
     EconomicsPy --> RunJson
 
-    App["app.py<br/>(Streamlit dashboard)"]
     BiExport["bi_export.py"]
     BiCsvs[("bi_exports/*.csv")]
     Pbix["Power BI report<br/>(.pbix)"]
     BuildSite["build_site.py"]
     SiteData[("site/data/*.json")]
-    Site["site/<br/>(static web app,<br/>Cloudflare Pages)"]
-
-    Processed --> App
-    Profiles --> App
-    CyclesFull --> App
-    FitsFull --> App
-    EconFull --> App
-    EIA -.->|live price,<br/>what-if panel| App
+    Site["site/ (SteamCycle web app,<br/>Cloudflare Pages)"]
 
     Profiles --> BiExport
     CyclesFull --> BiExport
@@ -78,11 +70,11 @@ flowchart TB
     RunJson --> BuildSite
     Processed --> BuildSite
     BuildSite --> SiteData --> Site
-    RunJson --> App
+    EIA -.->|latest price,<br/>what-if panel| BuildSite
 ```
 
-The whole chain runs from `scripts/run_pipeline.sh`. `.github/workflows/refresh-data.yml` runs it monthly (and only `build_site.py` weekly, for the latest WTI), tests the result, and commits it; Cloudflare Pages and Streamlit Community Cloud redeploy from that commit.
+The whole chain runs from `scripts/run_pipeline.sh`. `.github/workflows/refresh-data.yml` runs it monthly (and only `build_site.py` weekly, for the latest WTI), tests the result, and commits it; Cloudflare Pages redeploys the site from that commit.
 
-`app.py` reads the committed CSVs for its headline numbers, but also calls `decline.py` and `economics.py` directly at runtime (redrawing fitted curves, live what-if repricing), it isn't purely a static-file reader. `bi_export.py` only ever reads already-computed CSVs, it has no API or pricing dependency of its own.
+The web app never runs Python. `build_site.py` packs the pipeline's outputs into JSON (one file per battery, plus `meta.json` with the assumptions the NPVs were run at and the latest WTI), and `site/econ.js` re-implements `economics.cycle_cash_flows` so the what-if sliders can reprice in the browser; `site/econ.test.mjs` fails if the two disagree. `bi_export.py` only ever reads already-computed CSVs, it has no API or pricing dependency of its own.
 
 `wells.py` decides which producers enter the analysis (continuous-process wells, wells with under six months of history and tiny wells are left out) and flags sidetracks and wells that started inside the data window. `outages.py` finds months where a whole battery dropped well below its own baseline, so a plant shutdown isn't read as a wave of re-steams.

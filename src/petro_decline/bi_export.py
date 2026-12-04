@@ -2,7 +2,7 @@
 
 Reuses the already-computed pipeline outputs (cycles_full.csv,
 decline_fits_full.csv, decline_economics_full.csv, well_profiles.csv) rather than recomputing
-anything, same convention as economics.py and app.py: this module only
+anything, same convention as economics.py: this module only
 reshapes what notebooks/detect_cycles_full.py, fit_declines_full.py, and
 economics_full.py already produced.
 

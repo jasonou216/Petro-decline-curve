@@ -1,24 +1,26 @@
-# Cold Lake CSS Decline Dashboard
+# SteamCycle
 
-Per-cycle Arps decline curve analysis and steam-based project economics for two Cold Lake CSS batteries, built on public Alberta data: Petrinex monthly volumes (oil, hours on, steam injected per well) and the AER's ST53 in-situ scheme report. The data refreshes itself every month.
+Per-cycle decline, steam and economics analytics for two Cold Lake cyclic steam stimulation (CSS) batteries, built on public Alberta data: Petrinex monthly volumes (oil, hours on, steam injected per well), the AER's ST53 in-situ scheme report, and the EIA's WTI price. The data refreshes itself every month.
 
-- **Web app** (static, no server): [petro-decline-curve.mail-track-relay.workers.dev](https://petro-decline-curve.mail-track-relay.workers.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports
-- **Streamlit dashboard**: [cold-lake-petro-decline.streamlit.app](https://cold-lake-petro-decline.streamlit.app/)
+- **Web app**: [steamcycle.pages.dev](https://steamcycle.pages.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports. Static (no server), so it reprices every cycle in the browser.
 - **Power BI report**: [petro-decline-curve.pbix](https://github.com/jasonou216/Petro-decline-curve/blob/main/powerbi/petro-decline-curve.pbix)
 
 ## Preview
 
-![Figure 1: Battery overview, no well selected](screenshots/battery_overview.png)
-*Landing view: per-battery metric cards (wells, avg. cycles, EUR, NPV, negative-NPV rate).*
+![Figure 1: Asset overview](screenshots/asset_overview.png)
+*Asset overview: headline KPIs, monthly oil and steam by battery, each battery's steam-oil ratio against the ST53 scheme ratio, and median peak rate and recovery by cycle position.*
 
-![Figure 2: Well production history with fitted cycles](screenshots/well_production_cycles.png)
-*Raw monthly oil, cycle boundaries, and fitted Arps curve per cycle (green = high confidence, amber = low).*
+![Figure 2: Well production and steam](screenshots/well_production_steam.png)
+*Well analysis: monthly oil with the fitted Arps curve per cycle (green = high confidence, amber = low), the well's own Petrinex steam injections, and uptime from Petrinex hours (grey bands = plant outage or downtime months).*
 
-![Figure 3: Cycle-over-cycle degradation](screenshots/cycle_degradation.png)
-*A well's qi/EUR/NPV across its own cycles vs. the battery median at the same cycle position.*
+![Figure 3: Cycle economics](screenshots/well_economics.png)
+*Cycle economics: WTI, discount-rate, gas-price and opex sliders reprice every cycle live. Each cycle shows its steam, steam-to-peak lead, cycle steam-oil ratio (SOR), EUR, steam cost, NPV, IRR and payback, then compares the well with the battery median at each cycle position.*
 
-![Figure 4: Economics what-if panel](screenshots/economics_whatif.png)
-*Price and discount-rate sliders recompute NPV/IRR live for the selected well.*
+![Figure 4: Cycle register](screenshots/cycle_register.png)
+*Cycle register: every fitted cycle in one sortable, filterable table (battery, steam-anchored or peak-detected, confidence), exportable to CSV.*
+
+![Figure 5: Re-steam screening](screenshots/resteam_screening.png)
+*Re-steam screening: steamed wells flagged on their latest priced cycle: red if it didn't pay back its steam, amber if it needed 25%+ more steam per m3 of oil than the cycle before.*
 
 ## Why this isn't a standard decline curve project
 
@@ -94,8 +96,7 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 
 ## Files
 
-- [`site/`](site/): the static web app (plain HTML/JS, Plotly), hosted on Cloudflare Workers (static assets); `site/econ.js` re-implements the NPV model and `site/econ.test.mjs` checks it against the Python output to the cent
-- [`app.py`](app.py): Streamlit dashboard (7 panels, 2 tabs)
+- [`site/`](site/): the SteamCycle web app (plain HTML/JS and Plotly, no build step), hosted on Cloudflare Pages; `site/econ.js` re-implements the NPV model and `site/econ.test.mjs` checks it against the Python output to the cent
 - [`src/petro_decline/data.py`](src/petro_decline/data.py): Petrinex pull (oil, Hours, steam injection), filtering, injector ID
 - [`src/petro_decline/steam.py`](src/petro_decline/steam.py): steam episodes, schedules, ST53 reader
 - [`src/petro_decline/downtime.py`](src/petro_decline/downtime.py): partial-month shut-ins from Petrinex Hours
@@ -113,16 +114,16 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 - [`.github/workflows/refresh-data.yml`](.github/workflows/refresh-data.yml): monthly full refresh and weekly WTI update, committed back to `main`
 - [`notebooks/sensitivity_checks.py`](notebooks/sensitivity_checks.py): reruns detection under other settings, splits the main finding by well group
 - [`notebooks/validate_against_filings.py`](notebooks/validate_against_filings.py): Petrinex volumes vs. Imperial's AER-reported rates
-- `data/processed/`, `notebooks/output/`: pipeline outputs, committed so the dashboard runs without re-pulling data
+- `data/processed/`, `notebooks/output/`: pipeline outputs, committed so a refresh doesn't have to re-pull every month
 - [`src/petro_decline/bi_export.py`](src/petro_decline/bi_export.py): star-schema CSV export (`bi_exports/`) for the Power BI companion report below
 
 ## Architecture
 
-Pipeline diagram (data sources through to both the dashboard and the Power BI export) is in [`docs/architecture.md`](docs/architecture.md).
+Pipeline diagram (data sources through to the web app and the Power BI export) is in [`docs/architecture.md`](docs/architecture.md).
 
 ## Automatic refresh
 
-A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare and Streamlit both redeploy from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
+A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare Pages redeploys the site from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
 
 ## Power BI companion report
 
@@ -137,14 +138,19 @@ python -m venv .venv
 .venv\Scripts\activate       # Windows
 source .venv/bin/activate    # Mac/Linux
 pip install -r requirements.txt
+pip install -e .
 # add a .env file with EIA_API_KEY=your-key-here (free at eia.gov/opendata)
-# without it, the dashboard falls back to config.yaml's dated price
-streamlit run app.py
+# without it, economics falls back to config.yaml's dated price
+
+python -m http.server 8600 --directory site   # open http://localhost:8600
+bash scripts/run_pipeline.sh --skip-pull       # rerun the analysis on the committed data
+bash scripts/run_pipeline.sh                   # pull new Petrinex/ST53 data first
+pytest && node --test site/                    # Python tests, then browser-vs-Python NPV check
 ```
 
 ## Tools
 
-Python, pandas, numpy, scipy, Streamlit, Plotly (Python and JS), PyYAML, python-dotenv, Petrinex public API, AER ST53, EIA public API, GitHub Actions, Cloudflare Workers, Power BI.
+Python, pandas, numpy, scipy, PyYAML, python-dotenv, JavaScript, Plotly.js, Petrinex public API, AER ST53, EIA public API, GitHub Actions, Cloudflare Pages, Power BI (Power Query, DAX).
 
 ## Data license
 
@@ -152,7 +158,7 @@ Petrinex data is Government of Alberta Crown copyright, acknowledged here. Used 
 
 ## Skills demonstrated
 
-Time-series analysis • signal processing (peak detection) • nonlinear curve fitting • statistical model selection (AICc) • financial modeling (NPV, IRR, sensitivity analysis) • API integration • data pipeline design • interactive dashboard development • unit testing • domain-specific problem framing (petroleum engineering)
+Time-series analysis • signal processing (peak detection) • nonlinear curve fitting • statistical model selection (AICc) • financial modeling (NPV, IRR, sensitivity analysis) • steam/SOR attribution • API integration • automated data pipelines (CI) • web application development • BI modelling (star schema, DAX) • unit testing • domain-specific problem framing (petroleum engineering)
 
 ## How this was built
 

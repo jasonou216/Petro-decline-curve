@@ -74,7 +74,7 @@ function baseLayout(extra = {}) {
     ...rest,
   };
 }
-const legendTop = () => ({ showlegend: true, legend: { orientation: "h", x: 0, y: 1.14, font: { color: css("--ink"), size: 11 } } });
+const legendTop = () => ({ showlegend: true, legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { color: css("--ink"), size: 11 } } });
 function plot(id, traces, layout) {
   const node = typeof id === "string" ? $(id) : id;
   if (node && window.Plotly) window.Plotly.react(node, traces, layout, plotConfig);
@@ -195,7 +195,7 @@ function renderOverview() {
 
   plot("ov-oil", oilTraces, baseLayout({ ...legendTop(), margin: { l: 54, r: 12, t: 26, b: 30 }, hovermode: "x unified" }));
   plot("ov-steam", steamTraces, baseLayout({ ...legendTop(), margin: { l: 54, r: 12, t: 26, b: 30 }, barmode: "stack", bargap: 0.15 }));
-  plot("ov-sor", sorTraces, baseLayout({ ...legendTop(), margin: { l: 44, r: 12, t: 26, b: 30 }, yaxis: { tickformat: ".1f" } }));
+  plot("ov-sor", sorTraces, baseLayout({ ...legendTop(), margin: { l: 44, r: 12, t: 46, b: 30 }, yaxis: { tickformat: ".1f" } }));
 
   // medians by position
   for (const [id, key] of [["ov-qi", "qi"], ["ov-eur", "EUR"]]) {

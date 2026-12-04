@@ -12,8 +12,8 @@ venv/
 .ipynb_checkpoints/
 
 # Data (Petrinex pulls can be large; keep raw/processed out of git, except
-# the two well_level CSVs app.py actually reads at runtime — without them
-# the deployed dashboard 404s the moment a well is selected).
+# the per-battery files the pipeline's later steps and scripts/build_site.py
+# read, so a refresh can run without re-pulling everything).
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
@@ -47,8 +47,6 @@ notebooks/output/*
 # Secrets
 .env
 
-# Streamlit
-.streamlit/secrets.toml
 
 # Editors / OS
 .vscode/

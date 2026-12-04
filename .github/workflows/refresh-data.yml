@@ -9,7 +9,7 @@
 #
 # Every run that changes something commits it to main. Cloudflare Pages is
 # connected to this repo (build command: none, output directory: site), so the
-# commit redeploys the site; Streamlit Community Cloud redeploys app.py the same way.
+# commit redeploys the site.
 #
 # Setup: add an EIA_API_KEY repository secret (Settings -> Secrets -> Actions).
 name: Refresh data

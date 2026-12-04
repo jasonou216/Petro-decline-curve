@@ -22,7 +22,7 @@ Total EUR = SUM(fact_cycle[EUR])
 Total NPV = SUM(fact_cycle[NPV])
 ```
 
-Both are blank for low-confidence cycles in the source data (`fact_cycle[IsHighConfidence] = FALSE`), so these sums already only cover high-confidence cycles without an extra filter, matching how the Streamlit dashboard scopes its own totals.
+Both are blank for low-confidence cycles in the source data (`fact_cycle[IsHighConfidence] = FALSE`), so these sums already only cover high-confidence cycles without an extra filter, matching how the web app scopes its own totals.
 
 ## % Negative NPV cycles
 

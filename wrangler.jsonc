@@ -1,9 +1,0 @@
-// Cloudflare Workers static-assets deploy: serves site/ as-is, no build step.
-// "name" must match the project name in the Cloudflare dashboard.
-{
-  "name": "petro-decline-curve",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./site"
-  }
-}

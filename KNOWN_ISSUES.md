@@ -29,7 +29,7 @@ Notes from going back over this project critically after the first version was w
 | 21 | Cycles were inferred from production peaks even where the steam dates are on record | Wells with their own steam get one cycle per steam episode (`detect_steam_cycles`) |
 | 22 | `data.py` dropped Petrinex's Hours, so a part-month shut-in looked like decline | Hours kept; partial-month downtime is masked from fits like outages (`downtime.py`) |
 | 23 | The run's WTI lived only in a text report, read back with a pattern match | `economics_run.json` stores every assumption the NPVs were run at |
-| 24 | The Streamlit what-if slider opened at today's WTI while stored NPVs used an older price, so it showed a change with nothing touched | Slider opens at the run price; the latest quote is shown beside it |
+| 24 | The what-if WTI slider (then in the Streamlit app) opened at today's WTI while stored NPVs used an older price, so it showed a change with nothing touched | Slider opens at the run price; the latest quote is shown beside it |
 | 25 | Data went stale until someone reran the pipeline by hand | Monthly GitHub Action reruns everything and commits the outputs |
 
 The steam changes moved every headline number, so the pipeline was rerun in full on Petrinex data through Oct 2026 at WTI $86.72 (1 Dec 2026). The negative-NPV share fell from 17% to 0.6%.
@@ -60,4 +60,4 @@ The steam changes moved every headline number, so the pipeline was rerun in full
 
 ---
 
-Found by going back through the Arps forms, EUR math, bbl/m3 conversion, discount convention, cycle-detection assumptions and well selection line by line against the actual code, the raw Petrinex data and Imperial's AER filings, and clicking through the live dashboard myself.
+Found by going back through the Arps forms, EUR math, bbl/m3 conversion, discount convention, cycle-detection assumptions and well selection line by line against the actual code, the raw Petrinex data and Imperial's AER filings, and clicking through the live web app myself.
