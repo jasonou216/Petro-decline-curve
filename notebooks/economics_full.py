@@ -9,13 +9,23 @@ alongside fixed $50/$70/$90 cases, and a cross-check of whether negative-NPV
 cycles skew toward later-cycle, lower-EUR behavior — tying back to the
 Phase 4 degradation finding rather than leaving the connection implicit.
 
+Each cycle is charged for the steam its well actually took (Petrinex, matched
+in steam_attribution_full.py), at a cost per m3 built from the gas price, so
+the steam cost is no longer a flat assumption per cycle.
+
 Run with: python notebooks/economics_full.py
+
+Also writes notebooks/output/economics_run.json: the assumptions this run used
+(including the live WTI price and its date), so the website and dashboard can
+read the headline price instead of parsing the text report.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -95,20 +105,48 @@ def report_degradation_crosscheck(econ: pd.DataFrame) -> list[str]:
 
 
 def report_steam_cost_sensitivity(cycles: pd.DataFrame, assumptions: economics.EconomicAssumptions) -> list[str]:
-    """How much the negative-NPV share depends on the flat steam cost per cycle."""
-    lines = ["", "=== 5. Steam cost per cycle sensitivity (everything else at base case) ==="]
-    lines.append("steam cost | total NPV | negative: all cycles | 1st | 2nd | 3rd+")
-    for cost in [50_000, 100_000, 200_000, 300_000]:
-        steam = dataclasses.replace(assumptions.steam_cost_per_cycle, value=cost, source="sensitivity scenario")
-        econ = economics.compute_cycle_economics(cycles, dataclasses.replace(assumptions, steam_cost_per_cycle=steam))
+    """How much the totals depend on the gas price behind the steam cost."""
+    lines = ["", "=== 5. Gas price sensitivity (steam cost per m3 follows it; everything else at base case) ==="]
+    lines.append("gas USD/GJ | steam $/m3 | total NPV | negative: all cycles | 1st | 2nd | 3rd+")
+    for gas in [1.0, 2.0, 3.0, 4.0, 6.0]:
+        gas_assumption = dataclasses.replace(assumptions.gas_price_usd_per_gj, value=gas, source="sensitivity scenario")
+        scenario = dataclasses.replace(assumptions, gas_price_usd_per_gj=gas_assumption)
+        econ = economics.compute_cycle_economics(cycles, scenario)
         negative = econ["NPV"] < 0
         position = econ["cycle_number"]
         shares = [negative[position == 1].mean(), negative[position == 2].mean(), negative[position >= 3].mean()]
         lines.append(
-            f"${cost:>8,} | ${econ['NPV'].sum():>15,.0f} | {negative.mean():>20.1%} | "
+            f"{gas:>10.2f} | {scenario.steam_cost_per_m3:>10.2f} | ${econ['NPV'].sum():>15,.0f} | {negative.mean():>20.1%} | "
             + " | ".join(f"{share:.1%}" for share in shares)
         )
     return lines
+
+
+def report_steam(econ: pd.DataFrame) -> list[str]:
+    lines = ["", "=== 6. Steam behind the high-confidence cycles ==="]
+    for source, group in econ.groupby("steam_source"):
+        lines.append(
+            f"{source}: {len(group)} cycles, median steam {group['steam_m3'].median():,.0f} m3, "
+            f"median steam cost ${group['steam_cost'].median():,.0f}, median cycle SOR {group['cycle_sor'].median():.2f}"
+        )
+    lines.append("")
+    lines.append("Median cycle SOR by high-confidence cycle position (Petrinex-matched steam only):")
+    matched = econ[econ["steam_source"] == "petrinex"]
+    lines.append(matched.groupby("hc_sequence")["cycle_sor"].agg(["median", "count"]).head(6).to_string())
+    return lines
+
+
+def write_run_json(assumptions: economics.EconomicAssumptions) -> None:
+    fields = {f.name: getattr(assumptions, f.name) for f in dataclasses.fields(assumptions)}
+    run = {
+        "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "assumptions": {k: dataclasses.asdict(v) for k, v in fields.items()},
+        "derived": {
+            "wcs_price_usd_per_bbl": assumptions.wcs_price_usd_per_bbl,
+            "steam_cost_usd_per_m3": assumptions.steam_cost_per_m3,
+        },
+    }
+    (OUTPUT_DIR / "economics_run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
 
 
 def main() -> None:
@@ -118,6 +156,11 @@ def main() -> None:
     print()
 
     hc = pd.read_csv(OUTPUT_DIR / "high_confidence_cycles_with_eur.csv")
+    steam = pd.read_csv(OUTPUT_DIR / "cycle_steam_full.csv")
+    steam_cols = ["Battery", "FromToID", "cycle_start", "steam_m3", "steam_schedule", "steam_lead_months", "steam_source", "cycle_oil_m3", "cycle_sor"]
+    hc = hc.merge(steam[steam_cols], on=["Battery", "FromToID", "cycle_start"], how="left", validate="one_to_one")
+    if hc["steam_schedule"].isna().any():
+        raise SystemExit("Some high-confidence cycles have no steam row; rerun steam_attribution_full.py after detection")
     print(f"Running economics on {len(hc)} high-confidence cycles...")
     econ = economics.compute_cycle_economics(hc, assumptions)
     econ.to_csv(OUTPUT_DIR / "decline_economics_full.csv", index=False)
@@ -135,6 +178,8 @@ def main() -> None:
 
     report_lines.extend(report_degradation_crosscheck(econ))
     report_lines.extend(report_steam_cost_sensitivity(hc, assumptions))
+    report_lines.extend(report_steam(econ))
+    write_run_json(assumptions)
 
     report_text = "\n".join(report_lines)
     print(report_text)

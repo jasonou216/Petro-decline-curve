@@ -176,10 +176,10 @@ GLOSSARY = {
         "short": "Present-day dollar value of a cycle (USD).",
         "full": "Net Present Value: what a cycle's oil is worth today, after subtracting operating costs "
         "and the steam job's cost, and discounting future months back to present value:\n\n"
-        "$$NPV = \\sum_{t=0}^{T-1} \\dfrac{q_t \\times (\\text{price} - \\text{opex})}{(1 + r)^t} - "
-        "\\text{steam cost}$$\n\n"
-        "r is the monthly discount rate (derived from the annual discount rate below); the steam cost "
-        "is incurred in the cycle's first month, t = 0.",
+        "$$NPV = \\sum_{t} \\dfrac{q_t \\times (\\text{price} - \\text{opex}) - S_t \\times c_{steam}}{(1 + r)^t}$$\n\n"
+        "r is the monthly discount rate (derived from the annual discount rate below). S_t is the steam "
+        "Petrinex reports going into the well in month t, so t = 0 is the first steam month and oil "
+        "starts a month or two later, at the cycle's peak.",
     },
     "IRR": {
         "short": "Annual return rate where costs and revenue break even.",
@@ -193,9 +193,12 @@ GLOSSARY = {
         "config.yaml), not derived from the data.",
     },
     "Steam cost": {
-        "short": "One-time cost of a re-stimulation job.",
-        "full": "The one-time cost of a re-stimulation job. Set as a dashboard assumption (see "
-        "config.yaml), not derived from the data, since steam volumes aren't part of this dataset.",
+        "short": "What the steam behind a cycle cost.",
+        "full": "Steam volume times a cost per m3. The volume is what Petrinex reports was injected into "
+        "the well (cold-water-equivalent m3) in the months before the cycle's peak. The cost per m3 is "
+        "fuel gas (about 2.8 GJ per m3 of steam, at the config.yaml gas price) plus a non-fuel charge. "
+        "Cycles with no matched steam use the Cold Lake scheme's steam-oil ratio from the AER's ST53 "
+        "report instead.",
     },
     "Discount rate": {
         "short": "Rate used to convert future dollars to today's value.",
@@ -368,13 +371,21 @@ def battery_median_by_position(battery: str) -> pd.DataFrame:
     return battery_econ.groupby("hc_sequence")[["qi", "EUR", "NPV"]].median().reset_index()
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data
 def load_default_assumptions() -> economics.EconomicAssumptions:
-    """Live WTI (falls back to config.yaml if the EIA call fails) + everything
-    else from config.yaml — cached for an hour so every widget interaction on
-    this page doesn't re-hit the EIA API.
+    """The assumptions the stored NPVs were computed with (economics_run.json),
+    so the what-if panel shows no change until a slider actually moves.
     """
-    return economics.load_assumptions()
+    return economics.load_run_assumptions()
+
+
+@st.cache_data(ttl=3600)
+def load_latest_wti() -> economics.Assumption | None:
+    """Today's WTI from EIA, shown under the slider for reference (None if unavailable)."""
+    try:
+        return economics.fetch_wti_price()
+    except Exception:  # noqa: BLE001 - any failure just hides the hint
+        return None
 
 
 @st.cache_data
@@ -388,7 +399,7 @@ def recompute_well_economics(battery: str, well_id: str, wti_price: float, disco
     base = load_default_assumptions()
     econ = load_economics()
     well_cycles = econ[(econ["Battery"] == battery) & (econ["FromToID"] == well_id)][
-        ["Battery", "FromToID", "cycle_number", "cycle_start", "duration_months", "model", "qi", "Di", "b"]
+        ["Battery", "FromToID", "cycle_number", "cycle_start", "duration_months", "model", "qi", "Di", "b", "steam_schedule", "steam_lead_months"]
     ].copy()
 
     custom_wti = dataclasses.replace(base.wti_price, value=wti_price, source="what-if slider")
@@ -873,10 +884,16 @@ def render_economics_whatif_panel(battery: str, well_id: str) -> None:
             "WTI price ($/bbl)",
             min_value=20.0,
             max_value=150.0,
-            value=round(float(default_assumptions.wti_price.value), 1),
-            step=0.5,
+            value=float(default_assumptions.wti_price.value),
+            step=0.01,
             help=glossary_help("WTI"),
             key=f"whatif_wti_{slug}_{well_id}",
+        )
+        latest = load_latest_wti()
+        st.caption(
+            f"Stored results use ${default_assumptions.wti_price.value:.2f} "
+            f"(EIA, {default_assumptions.wti_price.last_updated})"
+            + (f". Latest: ${latest.value:.2f} ({latest.last_updated})." if latest else ".")
         )
     with slider_col2:
         discount_rate_pct = st.slider(

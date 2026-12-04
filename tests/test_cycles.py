@@ -71,3 +71,43 @@ def test_steam_gap_rule_keeps_a_restart_after_a_zero_month():
 def test_volume_filter():
     assert passes_volume_filter(_series([10, 60, 20]))
     assert not passes_volume_filter(_series([10, 30, 20]))
+
+
+def test_steam_cycles_start_at_the_peak_after_each_episode_and_carry_its_steam():
+    from petro_decline.cycles import detect_steam_cycles
+
+    index = pd.date_range("2022-01-01", "2023-12-01", freq="MS")
+    oil = pd.Series(100.0, index=index)
+    steam = pd.Series(0.0, index=index)
+    # episode 1: Mar-Apr 2022 (oil off), peak Jun 2022
+    steam["2022-03-01"], steam["2022-04-01"] = 20_000.0, 10_000.0
+    oil["2022-03-01"] = oil["2022-04-01"] = 0.0
+    oil["2022-05-01"], oil["2022-06-01"] = 500.0, 900.0
+    # episode 2: Jan 2023, peak Feb 2023
+    steam["2023-01-01"] = 15_000.0
+    oil["2023-01-01"], oil["2023-02-01"] = 0.0, 800.0
+
+    cycles = detect_steam_cycles(oil, steam)["cycles"]
+
+    assert [c["is_startup_ramp"] for c in cycles] == [True, False, False]
+    first, second = cycles[1], cycles[2]
+    assert first["start"] == pd.Timestamp("2022-06-01")
+    assert first["end"] == pd.Timestamp("2022-12-01")  # month before the next episode
+    assert first["steam_m3"] == 30_000.0
+    assert first["steam_lead_months"] == 3  # Mar steam start -> Jun peak
+    assert second["start"] == pd.Timestamp("2023-02-01")
+    assert second["end"] == pd.Timestamp("2023-12-01")
+    assert second["is_final_cycle"]
+
+
+def test_an_episode_with_no_oil_after_it_yet_gives_no_cycle():
+    from petro_decline.cycles import detect_steam_cycles
+
+    index = pd.date_range("2022-01-01", "2022-12-01", freq="MS")
+    oil = pd.Series(100.0, index=index)
+    steam = pd.Series(0.0, index=index)
+    steam["2022-11-01"] = 20_000.0
+    oil["2022-11-01"] = oil["2022-12-01"] = 0.0
+
+    cycles = detect_steam_cycles(oil, steam)["cycles"]
+    assert len(cycles) == 1 and cycles[0]["is_startup_ramp"]

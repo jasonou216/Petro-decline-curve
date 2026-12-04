@@ -46,6 +46,7 @@ from dotenv import load_dotenv
 from scipy.optimize import brentq
 
 from petro_decline.decline import predict
+from petro_decline.steam import parse_schedule
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(_PROJECT_ROOT / ".env")  # picks up EIA_API_KEY regardless of the caller's working directory
@@ -75,12 +76,19 @@ class EconomicAssumptions:
     wcs_differential: Assumption  # $/bbl
     discount_rate: Assumption  # annual, as a fraction (0.10 = 10%/year)
     opex_per_bbl: Assumption  # $/bbl
-    steam_cost_per_cycle: Assumption  # $ per cycle
-    steam_lead_months: Assumption  # months the steam is paid for ahead of the first production month
+    gas_price_usd_per_gj: Assumption  # fuel gas for the steam generators, USD/GJ
+    steam_fuel_gj_per_m3: Assumption  # fuel burned per m3 (cold-water-equivalent) of steam
+    steam_other_cost_per_m3: Assumption  # water treating, generator O&M etc., USD per m3 steam
+    steam_lead_months: Assumption  # fallback lead, only for cycles without matched Petrinex steam
 
     @property
     def wcs_price_usd_per_bbl(self) -> float:
         return self.wti_price.value - self.wcs_differential.value
+
+    @property
+    def steam_cost_per_m3(self) -> float:
+        """USD per m3 (CWE) of steam: fuel at the gas price plus the non-fuel cost."""
+        return self.steam_fuel_gj_per_m3.value * self.gas_price_usd_per_gj.value + self.steam_other_cost_per_m3.value
 
     @property
     def discount_rate_monthly(self) -> float:
@@ -91,13 +99,16 @@ class EconomicAssumptions:
         shows a number without saying whether it's live data or a dated assumption.
         """
         print(f"WCS price (derived): ${self.wcs_price_usd_per_bbl:.2f}/bbl = WTI - differential")
+        print(f"Steam cost (derived): ${self.steam_cost_per_m3:.2f}/m3 CWE = fuel GJ/m3 x gas price + other")
         for label, assumption in [
             ("WTI price", self.wti_price),
             ("WCS differential", self.wcs_differential),
             ("Discount rate", self.discount_rate),
             ("Opex", self.opex_per_bbl),
-            ("Steam cost/cycle", self.steam_cost_per_cycle),
-            ("Steam lead (months)", self.steam_lead_months),
+            ("Gas price (USD/GJ)", self.gas_price_usd_per_gj),
+            ("Steam fuel (GJ/m3)", self.steam_fuel_gj_per_m3),
+            ("Steam non-fuel ($/m3)", self.steam_other_cost_per_m3),
+            ("Fallback steam lead (months)", self.steam_lead_months),
         ]:
             print(f"  {label}: {assumption.value} (source: {assumption.source}; last updated: {assumption.last_updated})")
 
@@ -190,29 +201,61 @@ def load_assumptions(config_path: Path = DEFAULT_CONFIG_PATH, eia_api_key: str |
         wcs_differential=assumption_from_config("wcs_differential"),
         discount_rate=assumption_from_config("discount_rate"),
         opex_per_bbl=assumption_from_config("opex_per_bbl"),
-        steam_cost_per_cycle=assumption_from_config("steam_cost_per_cycle"),
+        gas_price_usd_per_gj=assumption_from_config("gas_price_usd_per_gj"),
+        steam_fuel_gj_per_m3=assumption_from_config("steam_fuel_gj_per_m3"),
+        steam_other_cost_per_m3=assumption_from_config("steam_other_cost_per_m3"),
         steam_lead_months=assumption_from_config("steam_lead_months"),
     )
+
+
+RUN_JSON_PATH = _PROJECT_ROOT / "notebooks" / "output" / "economics_run.json"
+
+
+def load_run_assumptions(path: Path = RUN_JSON_PATH) -> EconomicAssumptions:
+    """The exact assumptions the committed NPVs were computed with (written by
+    notebooks/economics_full.py), so anything that reprices a cycle starts
+    from the same numbers as the stored results instead of today's WTI.
+    """
+    import json
+
+    run = json.loads(path.read_text(encoding="utf-8"))
+    return EconomicAssumptions(**{name: Assumption(**fields) for name, fields in run["assumptions"].items()})
 
 
 # --- Per-cycle cash flow, NPV, IRR, payback --------------------------------
 
 
-def cycle_cash_flows(model: str, qi: float, di: float, b: float, duration_months: int, assumptions: EconomicAssumptions) -> np.ndarray:
-    """Monthly net cash flow for one cycle, starting when the steam is paid for.
+def cycle_cash_flows(
+    model: str,
+    qi: float,
+    di: float,
+    b: float,
+    duration_months: int,
+    assumptions: EconomicAssumptions,
+    steam_schedule: list[tuple[int, float]],
+    lead_months: int,
+) -> np.ndarray:
+    """Monthly net cash flow for one cycle, starting the month the first steam goes in.
 
-    Index 0 is the steam cost. Production starts `steam_lead_months` later
-    (injection and soak keep the well off for a month or two before the
-    peak month, which is t=0 in every fit), so NPV and payback are measured
-    from the money going out, not from first oil.
+    Args:
+        model, qi, di, b, duration_months: the cycle's Arps fit (t=0 is the peak month).
+        assumptions: prices and costs.
+        steam_schedule: (months after the first steam month, m3 CWE) for each
+            month of steam that drove this cycle (see steam.attribute_well_steam).
+        lead_months: months from the first steam month to the peak month, so
+            production lands at index `lead_months`.
+
+    Steam is paid in the month it was injected, so NPV and payback are
+    measured from the money going out, not from first oil.
     """
-    lead = int(round(assumptions.steam_lead_months.value))
+    lead = int(lead_months)
     t = np.arange(duration_months, dtype=float)
     monthly_oil_bbl = predict(t, model, qi, di, b) * BBL_PER_M3
     net_revenue = monthly_oil_bbl * (assumptions.wcs_price_usd_per_bbl - assumptions.opex_per_bbl.value)
 
     cash_flows = np.concatenate([np.zeros(lead), net_revenue])
-    cash_flows[0] -= assumptions.steam_cost_per_cycle.value
+    for offset, volume in steam_schedule:
+        cash_flows[int(offset)] -= volume * assumptions.steam_cost_per_m3
     return cash_flows
 
 
@@ -252,9 +295,27 @@ def payback_months(cash_flows: np.ndarray) -> float:
 
 
 def cycle_economics(row: pd.Series, assumptions: EconomicAssumptions) -> dict:
-    """NPV/IRR/payback for one cycle row (needs model, qi, Di, b, duration_months)."""
-    cash_flows = cycle_cash_flows(row["model"], row["qi"], row["Di"], row["b"], int(row["duration_months"]), assumptions)
-    return {"NPV": npv(cash_flows, assumptions), "IRR": irr(cash_flows), "payback_months": payback_months(cash_flows)}
+    """NPV/IRR/payback for one cycle row.
+
+    Needs model, qi, Di, b, duration_months, steam_schedule (text, see
+    steam.format_schedule) and steam_lead_months.
+    """
+    cash_flows = cycle_cash_flows(
+        row["model"],
+        row["qi"],
+        row["Di"],
+        row["b"],
+        int(row["duration_months"]),
+        assumptions,
+        parse_schedule(row["steam_schedule"]),
+        int(row["steam_lead_months"]),
+    )
+    return {
+        "steam_cost": sum(v for _, v in parse_schedule(row["steam_schedule"])) * assumptions.steam_cost_per_m3,
+        "NPV": npv(cash_flows, assumptions),
+        "IRR": irr(cash_flows),
+        "payback_months": payback_months(cash_flows),
+    }
 
 
 def compute_cycle_economics(cycles: pd.DataFrame, assumptions: EconomicAssumptions) -> pd.DataFrame:

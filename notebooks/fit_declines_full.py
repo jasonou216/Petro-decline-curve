@@ -34,17 +34,24 @@ OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 def build_well_series_by_battery(cycles_df: pd.DataFrame) -> dict[str, dict[str, pd.Series]]:
     """OIL series for every well that appears in cycles_df, grouped by battery.
 
-    Plant-outage months are NaN, so they drop out of the fits the same way
-    shut-in months do.
+    Plant-outage months and the well's own downtime months (from
+    detect_cycles_full.py's downtime_months.csv) are NaN, so they drop out of
+    the fits the same way shut-in months do.
     """
     well_level_cache = {name: load_well_level(name) for name in TARGET_BATTERIES.values()}
+    downtime = pd.read_csv(OUTPUT_DIR / "downtime_months.csv", parse_dates=["Month"])
+    downtime_by_well = downtime.groupby(["Battery", "FromToID"])["Month"].apply(pd.DatetimeIndex).to_dict()
 
     well_series_by_battery: dict[str, dict[str, pd.Series]] = {}
     for battery_name, well_ids in cycles_df.groupby("Battery")["FromToID"].unique().items():
         well_level = well_level_cache[battery_name]
         outages = find_outage_months(well_level)
         well_series_by_battery[battery_name] = {
-            well_id: mask_outages(well_oil_series(well_level, well_id), outages) for well_id in well_ids
+            well_id: mask_outages(
+                well_oil_series(well_level, well_id),
+                outages.union(downtime_by_well.get((battery_name, well_id), pd.DatetimeIndex([]))),
+            )
+            for well_id in well_ids
         }
     return well_series_by_battery
 

@@ -15,7 +15,9 @@ def _assumptions(**overrides) -> EconomicAssumptions:
         wcs_differential=Assumption(17.0, "test", "2026-01-01"),
         discount_rate=Assumption(0.10, "test", "2026-01-01"),
         opex_per_bbl=Assumption(13.0, "test", "2026-01-01"),
-        steam_cost_per_cycle=Assumption(200_000.0, "test", "2026-01-01"),
+        gas_price_usd_per_gj=Assumption(2.0, "test", "2026-01-01"),
+        steam_fuel_gj_per_m3=Assumption(2.8, "test", "2026-01-01"),
+        steam_other_cost_per_m3=Assumption(2.0, "test", "2026-01-01"),
         steam_lead_months=Assumption(2, "test", "2026-01-01"),
     )
     defaults.update(overrides)
@@ -84,25 +86,29 @@ def test_payback_months_nan_if_never_recovered():
     assert np.isnan(payback_months(cash_flows))
 
 
-def test_cycle_cash_flows_pay_for_steam_before_first_production():
-    """With a 2-month lead, index 0 is the steam cost, index 1 is empty and
-    production revenue starts at index 2.
+def test_steam_cost_per_m3_is_fuel_times_gas_price_plus_other():
+    assert _assumptions().steam_cost_per_m3 == pytest.approx(2.8 * 2.0 + 2.0)
+
+
+def test_cycle_cash_flows_pay_for_steam_in_the_months_it_went_in():
+    """Steam in months 0 and 1, peak two months after the first steam month:
+    the steam is charged at indices 0 and 1 and revenue starts at index 2.
     """
     assumptions = _assumptions()
-    flows = cycle_cash_flows("exponential", 300.0, 0.2, 0.0, 6, assumptions)
+    flows = cycle_cash_flows("exponential", 300.0, 0.2, 0.0, 6, assumptions, [(0, 20_000.0), (1, 5_000.0)], 2)
 
     assert len(flows) == 6 + 2
-    assert flows[0] == pytest.approx(-200_000.0)
-    assert flows[1] == 0.0
+    assert flows[0] == pytest.approx(-20_000.0 * 7.6)
+    assert flows[1] == pytest.approx(-5_000.0 * 7.6)
     assert flows[2] > 0
 
 
-def test_cycle_cash_flows_with_no_lead_match_the_original_layout():
-    """lead = 0 puts the steam cost in the first production month."""
-    assumptions = _assumptions(steam_lead_months=Assumption(0, "test", "2026-01-01"))
-    flows = cycle_cash_flows("exponential", 300.0, 0.2, 0.0, 6, assumptions)
+def test_cycle_cash_flows_with_steam_in_the_peak_month_net_against_revenue():
+    """lead = 0: the steam month is the peak month, so they share index 0."""
+    assumptions = _assumptions()
+    flows = cycle_cash_flows("exponential", 300.0, 0.2, 0.0, 6, assumptions, [(0, 10_000.0)], 0)
 
     assert len(flows) == 6
     net_price = assumptions.wcs_price_usd_per_bbl - assumptions.opex_per_bbl.value
     first_month_revenue = 300.0 * 6.28981 * net_price
-    assert flows[0] == pytest.approx(first_month_revenue - 200_000.0)
+    assert flows[0] == pytest.approx(first_month_revenue - 10_000.0 * 7.6)

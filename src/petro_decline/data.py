@@ -9,6 +9,18 @@ and never writes the province-wide file to disk at all. Only the small,
 already-filtered per-month result is written, to `data/processed/monthly/` — that
 also serves as the resume checkpoint for `pull_range`.
 
+Two things are kept from each month:
+
+* Well production rows for the target batteries, with Petrinex's ``Hours``
+  field (hours on production that month, reported on the OIL row). Hours is
+  what separates a well that was down for half the month from one that is
+  actually declining.
+* Every well-level steam injection row in the province (``ActivityID == 'INJ'``,
+  ``ProductID == 'STEAM'``, cold-water-equivalent m3). CSS wells inject through
+  the same wellbore they produce from, but the steam is reported by a separate
+  injection facility (e.g. "MAHIHKAN INJECTION SYSTEM"), so the rows are matched
+  to the batteries by well ID after the pull rather than by facility.
+
 Records must be filtered to `ActivityID == 'PROD'` (excludes SHUTIN/INVCL/INVOP/
 REC/DISP/FLARE/FUEL/DIFF — those are status, accounting, or facility-transfer
 records, not wellbore production) and `FromToIDType == 'WI'` (individual wellbore
@@ -35,6 +47,9 @@ PETRINEX_URL_TEMPLATE = "https://www.petrinex.gov.ab.ca/publicdata/API/Files/AB/
 
 PROCESSED_DIR = Path("data/processed")
 MONTHLY_DIR = PROCESSED_DIR / "monthly"  # per-month filtered well-level checkpoints (enables resume)
+CHECKPOINT_VERSION = "v2"  # v2 added Hours and the steam injection rows; older checkpoints are ignored
+PRODUCTION_COLUMNS = ["ProductionMonth", "ReportingFacilityID", "FromToID", "ProductID", "Volume", "Hours"]
+STEAM_COLUMNS = ["ProductionMonth", "ReportingFacilityID", "FromToID", "Volume", "Hours"]
 
 # ReportingFacilityID -> human-readable name, confirmed against the June 2026 file.
 TARGET_BATTERIES = {
@@ -43,6 +58,8 @@ TARGET_BATTERIES = {
 }
 
 PROD_ACTIVITY_ID = "PROD"
+INJ_ACTIVITY_ID = "INJ"
+STEAM_PRODUCT_ID = "STEAM"
 WELL_FROM_TO_TYPE = "WI"
 
 # Some operators report bitumen under ProductID 'OIL', others under 'BIT'.
@@ -76,7 +93,12 @@ def month_range(start: str, end: str) -> list[str]:
 
 def monthly_checkpoint_path(year_month: str) -> Path:
     """Path to the small, filtered well-level CSV that checkpoints one month's pull."""
-    return MONTHLY_DIR / f"{year_month}_filtered.csv"
+    return MONTHLY_DIR / f"{year_month}_filtered_{CHECKPOINT_VERSION}.csv"
+
+
+def steam_checkpoint_path(year_month: str) -> Path:
+    """Path to one month's province-wide well-level steam injection rows."""
+    return MONTHLY_DIR / f"{year_month}_steam_{CHECKPOINT_VERSION}.csv"
 
 
 def fetch_month_zip(year_month: str, timeout: int = 180) -> bytes | None:
@@ -120,7 +142,30 @@ def extract_csv_bytes(outer_zip_bytes: bytes) -> bytes:
         return inner_zip.read(inner_zip.namelist()[0])
 
 
-def load_and_filter_month(year_month: str) -> tuple[pd.DataFrame, int] | None:
+def filter_month(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split one raw province-wide month into (battery production rows, steam injection rows).
+
+    Args:
+        df: the month's CSV as read, all columns as strings.
+
+    Returns:
+        (well-level PROD rows for TARGET_BATTERIES with PRODUCTION_COLUMNS,
+         well-level STEAM injection rows province-wide with STEAM_COLUMNS),
+        Volume and Hours numeric.
+    """
+    df = df.copy()
+    df["Volume"] = pd.to_numeric(df["Volume"], errors="coerce")
+    df["Hours"] = pd.to_numeric(df["Hours"], errors="coerce")
+    is_well = df["FromToIDType"] == WELL_FROM_TO_TYPE
+
+    production = df[
+        df["ReportingFacilityID"].isin(TARGET_BATTERIES) & (df["ActivityID"] == PROD_ACTIVITY_ID) & is_well
+    ][PRODUCTION_COLUMNS]
+    steam = df[(df["ActivityID"] == INJ_ACTIVITY_ID) & (df["ProductID"] == STEAM_PRODUCT_ID) & is_well][STEAM_COLUMNS]
+    return production.copy(), steam.copy()
+
+
+def load_and_filter_month(year_month: str) -> tuple[pd.DataFrame, pd.DataFrame, int] | None:
     """Download, unzip, and filter one month to well-level PROD rows for our batteries.
 
     Downloads straight into memory and filters before anything touches disk — a
@@ -132,8 +177,8 @@ def load_and_filter_month(year_month: str) -> tuple[pd.DataFrame, int] | None:
         year_month: month to pull, as 'YYYY-MM'.
 
     Returns:
-        (filtered well-level rows, compressed download size in bytes), or None if
-        the month wasn't available.
+        (battery production rows, province-wide steam injection rows, compressed
+        download size in bytes), or None if the month wasn't available.
     """
     outer_zip_bytes = fetch_month_zip(year_month)
     if outer_zip_bytes is None:
@@ -145,17 +190,8 @@ def load_and_filter_month(year_month: str) -> tuple[pd.DataFrame, int] | None:
         f"-> {len(csv_bytes) / 1e6:.1f} MB CSV"
     )
 
-    df = pd.read_csv(io.BytesIO(csv_bytes), dtype=str)
-    df["Volume"] = pd.to_numeric(df["Volume"], errors="coerce")
-
-    filtered = df[
-        df["ReportingFacilityID"].isin(TARGET_BATTERIES)
-        & (df["ActivityID"] == PROD_ACTIVITY_ID)
-        & (df["FromToIDType"] == WELL_FROM_TO_TYPE)
-    ].copy()
-
-    filtered = filtered[["ProductionMonth", "ReportingFacilityID", "FromToID", "ProductID", "Volume"]]
-    return filtered, len(outer_zip_bytes)
+    production, steam = filter_month(pd.read_csv(io.BytesIO(csv_bytes), dtype=str))
+    return production, steam, len(outer_zip_bytes)
 
 
 def identify_injectors(well_level: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -237,54 +273,81 @@ def aggregate_pad_production(well_level: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def pull_range(start: str, end: str) -> pd.DataFrame:
+def well_hours_series(well_level: pd.DataFrame, well_id: str, index: pd.DatetimeIndex) -> pd.Series:
+    """Hours on production per month for one well, on the same monthly index as its oil series.
+
+    Petrinex reports Hours on the OIL row. A month with no OIL row (shut in,
+    soaking) has 0 hours, the same "absent means zero" rule as the oil series.
+    """
+    oil = well_level[(well_level["FromToID"] == well_id) & (well_level["ProductID"].isin(OIL_LIKE_PRODUCTS))]
+    if "Hours" not in oil:
+        return pd.Series(float("nan"), index=index)
+    hours = oil.groupby("ProductionMonth")["Hours"].max()
+    return hours.reindex(index, fill_value=0.0)
+
+
+def steam_for_wells(steam: pd.DataFrame, well_ids: set[str]) -> pd.DataFrame:
+    """Steam injection rows for a set of wells, summed per well per month (CWE m3, hours)."""
+    rows = steam[steam["FromToID"].isin(well_ids)]
+    return (
+        rows.groupby(["ProductionMonth", "FromToID"], as_index=False)
+        .agg(SteamVolume=("Volume", "sum"), SteamHours=("Hours", "max"), InjectionFacilityID=("ReportingFacilityID", "first"))
+        .sort_values(["FromToID", "ProductionMonth"])
+        .reset_index(drop=True)
+    )
+
+
+def pull_range(start: str, end: str, refresh_recent: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Pull, filter, and checkpoint every month in [start, end], resuming if interrupted.
 
-    For each month: skip it if its checkpoint CSV already exists in
-    `MONTHLY_DIR` (resume support), otherwise download+filter it via
-    `load_and_filter_month` and write the checkpoint. Prints running totals
-    (files processed, cumulative download size, cumulative filtered row count)
-    after every month so progress is visible and a bad pull can be caught early.
+    For each month: reuse its checkpoints if they exist in `MONTHLY_DIR` (resume
+    support), otherwise download+filter it via `load_and_filter_month` and write
+    them. Petrinex revises recent months as operators amend their filings, so
+    the last `refresh_recent` months are always downloaded again.
 
     Args:
         start: first month, as 'YYYY-MM'.
-        end: last month, as 'YYYY-MM'.
+        end: last month, as 'YYYY-MM'. Months Petrinex hasn't published yet are skipped.
+        refresh_recent: re-download this many of the latest months even if checkpointed.
 
     Returns:
-        Well-level production for every successfully pulled month, concatenated.
+        (battery production rows, province-wide steam injection rows) for every
+        successfully pulled month.
     """
     MONTHLY_DIR.mkdir(parents=True, exist_ok=True)
 
     months = month_range(start, end)
+    refresh = set(months[-refresh_recent:]) if refresh_recent > 0 else set()
     total_download_mb = 0.0
-    total_rows = 0
-    monthly_frames = []
+    production_frames, steam_frames = [], []
+    string_cols = {"ReportingFacilityID": str, "FromToID": str, "ProductID": str}
 
     for i, year_month in enumerate(months, start=1):
-        checkpoint = monthly_checkpoint_path(year_month)
+        checkpoint, steam_checkpoint = monthly_checkpoint_path(year_month), steam_checkpoint_path(year_month)
 
-        if checkpoint.exists():
-            month_df = pd.read_csv(checkpoint, dtype={"ReportingFacilityID": str, "FromToID": str, "ProductID": str})
+        if checkpoint.exists() and steam_checkpoint.exists() and year_month not in refresh:
+            month_df = pd.read_csv(checkpoint, dtype=string_cols)
+            steam_df = pd.read_csv(steam_checkpoint, dtype=string_cols)
             print(f"{year_month}: using existing checkpoint ({len(month_df)} rows)")
         else:
             result = load_and_filter_month(year_month)
             if result is None:
                 continue
-            month_df, download_bytes = result
+            month_df, steam_df, download_bytes = result
+            if month_df.empty:
+                print(f"{year_month}: published but no rows for the target batteries yet - skipping")
+                continue
             total_download_mb += download_bytes / 1e6
             month_df.to_csv(checkpoint, index=False)
+            steam_df.to_csv(steam_checkpoint, index=False)
 
-        total_rows += len(month_df)
-        monthly_frames.append(month_df)
+        production_frames.append(month_df)
+        steam_frames.append(steam_df)
+        print(f"[{i}/{len(months)}] {year_month} done - cumulative download {total_download_mb:.1f} MB")
 
-        print(
-            f"[{i}/{len(months)}] {year_month} done - "
-            f"cumulative download {total_download_mb:.1f} MB, cumulative rows {total_rows}"
-        )
-
-    if not monthly_frames:
-        return pd.DataFrame(columns=["ProductionMonth", "ReportingFacilityID", "FromToID", "ProductID", "Volume"])
-    return pd.concat(monthly_frames, ignore_index=True)
+    if not production_frames:
+        return pd.DataFrame(columns=PRODUCTION_COLUMNS), pd.DataFrame(columns=STEAM_COLUMNS)
+    return pd.concat(production_frames, ignore_index=True), pd.concat(steam_frames, ignore_index=True)
 
 
 if __name__ == "__main__":
@@ -292,12 +355,13 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO)
 
-    parser = argparse.ArgumentParser(description="Pull Cold Lake battery production from Petrinex.")
-    parser.add_argument("--start", default="2022-01")  # earliest month the public Files API serves; see CLAUDE.md
+    parser = argparse.ArgumentParser(description="Pull Cold Lake battery production and steam injection from Petrinex.")
+    parser.add_argument("--start", default="2022-01")  # earliest month the public Files API serves
     parser.add_argument("--end", default=date.today().strftime("%Y-%m"))
+    parser.add_argument("--refresh-recent", type=int, default=0, help="re-download the latest N months (Petrinex amends them)")
     args = parser.parse_args()
 
-    well_level_all = pull_range(args.start, args.end)
+    well_level_all, steam_all = pull_range(args.start, args.end, args.refresh_recent)
     producers, injectors = identify_injectors(well_level_all)
 
     # Tag every well (producer or injector) on the full well-level output, rather than
@@ -321,11 +385,14 @@ if __name__ == "__main__":
 
         battery_producers = battery_wells[~battery_wells["IsInjector"]]
         pad_level = aggregate_pad_production(battery_producers)
+        battery_steam = steam_for_wells(steam_all, set(battery_wells["FromToID"]))
 
         safe_name = name.lower().replace(" ", "_")
         battery_wells.to_csv(PROCESSED_DIR / f"{safe_name}_well_level.csv", index=False)
         pad_level.to_csv(PROCESSED_DIR / f"{safe_name}_pad_level.csv", index=False)
+        battery_steam.to_csv(PROCESSED_DIR / f"{safe_name}_steam.csv", index=False)
         print(
             f"{name} ({facility_id}): {len(battery_wells)} well-level rows "
-            f"({(battery_wells['IsInjector']).sum()} injector rows), {len(pad_level)} pad-level rows"
+            f"({(battery_wells['IsInjector']).sum()} injector rows), {len(pad_level)} pad-level rows, "
+            f"{len(battery_steam)} well-months of steam from {battery_steam['InjectionFacilityID'].nunique()} injection facilities"
         )
