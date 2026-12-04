@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSS Cycle Analytics · Cold Lake</title>
+  <meta name="description" content="Per-cycle decline, steam and economics analytics for Imperial Oil's Cold Lake CSS batteries, built on public Petrinex and AER ST53 data.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231b64be'/%3E%3Cpath d='M2 4 L5 4 L5 12 L8 7 L11 10 L14 3' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    const saved = localStorage.getItem("theme");
+    if (saved) document.documentElement.dataset.theme = saved;
+  </script>
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="appbar">
+    <a class="product" href="#/overview">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="currentColor" opacity=".18"/><path d="M2 4 L5 4 L5 12 L8 7 L11 10 L14 3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+      <span>CSS Cycle Analytics</span>
+    </a>
+    <span class="context">Cold Lake · Imperial Oil · Approval 8558</span>
+    <span class="spacer"></span>
+    <span class="vintage" id="vintage" title="Latest production month in the data">Loading data…</span>
+    <button id="theme-toggle" class="tool" type="button" aria-label="Switch colour theme" title="Switch light/dark">◐</button>
+    <a class="tool" href="https://github.com/jasonou216/Petro-decline-curve" rel="noopener" title="Source on GitHub">Source</a>
+  </header>
+
+  <nav class="rail" aria-label="Modules">
+    <a href="#/overview" data-view="overview"><span class="ico">▤</span><span>Asset overview</span></a>
+    <a href="#/well" data-view="well"><span class="ico">◉</span><span>Well analysis</span></a>
+    <a href="#/cycles" data-view="cycles"><span class="ico">≡</span><span>Cycle register</span></a>
+    <a href="#/screen" data-view="screen"><span class="ico">⚑</span><span>Re-steam screening</span></a>
+    <a href="#/method" data-view="method"><span class="ico">ⓘ</span><span>Methodology</span></a>
+  </nav>
+
+  <main class="workspace" id="workspace">
+    <!-- ============ Asset overview ============ -->
+    <section class="view" id="view-overview" hidden>
+      <div class="viewbar">
+        <h1>Asset overview</h1>
+        <div class="seg" role="radiogroup" aria-label="Battery filter" id="ov-battery"></div>
+      </div>
+      <div class="kpis" id="ov-kpis"></div>
+
+      <div class="grid g3">
+        <section class="panel">
+          <header><h2>Oil production, analyzed wells</h2><span class="unit">m³/month</span></header>
+          <div class="chart" id="ov-oil"></div>
+        </section>
+        <section class="panel">
+          <header><h2>Steam injected through producers</h2><span class="unit">m³ CWE/month</span></header>
+          <div class="chart" id="ov-steam"></div>
+        </section>
+        <section class="panel">
+          <header><h2>Steam-oil ratio vs ST53 scheme</h2><span class="unit">m³/m³, trailing 12 mo</span></header>
+          <div class="chart" id="ov-sor"></div>
+        </section>
+      </div>
+
+      <div class="grid g2">
+        <section class="panel">
+          <header><h2>Median peak rate by cycle position</h2><span class="unit">qi, m³/month</span></header>
+          <div class="chart" id="ov-qi"></div>
+          <p class="foot">High-confidence cycles only. Positions count from Jan 2022, not from each well's first steam job. Positions with fewer than 15 wells hidden.</p>
+        </section>
+        <section class="panel">
+          <header><h2>Median recovery by cycle position</h2><span class="unit">EUR, m³</span></header>
+          <div class="chart" id="ov-eur"></div>
+          <p class="foot">EUR here is the fitted curve summed over the cycle's own months.</p>
+        </section>
+      </div>
+
+      <section class="panel">
+        <header><h2>Battery summary</h2></header>
+        <div class="table-wrap"><table class="grid-table" id="ov-table"></table></div>
+      </section>
+    </section>
+
+    <!-- ============ Well analysis ============ -->
+    <section class="view split" id="view-well" hidden>
+      <aside class="panel browser" aria-label="Well browser">
+        <header><h2>Wells</h2><span class="unit" id="wl-count"></span></header>
+        <div class="browser-tools">
+          <div class="seg small" role="radiogroup" aria-label="Battery" id="wl-battery"></div>
+          <input id="wl-search" type="search" placeholder="Filter by UWI…" autocomplete="off" aria-label="Filter wells by UWI">
+          <div class="row">
+            <select id="wl-sort" aria-label="Sort wells">
+              <option value="npv">Sort: modelled NPV</option>
+              <option value="eur">Sort: EUR</option>
+              <option value="steamTotal">Sort: steam injected</option>
+              <option value="hcCycles">Sort: HC cycles</option>
+              <option value="id">Sort: UWI</option>
+            </select>
+          </div>
+          <label class="chk"><input type="checkbox" id="wl-steamed"> Own steam in Petrinex</label>
+          <label class="chk"><input type="checkbox" id="wl-multi"> 2+ high-confidence cycles</label>
+        </div>
+        <div class="list-head"><span>UWI</span><span>HC</span><span>NPV</span></div>
+        <ol class="well-list" id="wl-list"></ol>
+      </aside>
+      <div class="well-pane" id="well-pane"></div>
+    </section>
+
+    <!-- ============ Cycle register ============ -->
+    <section class="view" id="view-cycles" hidden>
+      <div class="viewbar">
+        <h1>Cycle register</h1>
+        <div class="filters">
+          <div class="seg small" role="radiogroup" aria-label="Battery" id="cy-battery"></div>
+          <select id="cy-basis" aria-label="Cycle basis">
+            <option value="">All cycle bases</option>
+            <option value="steam">Steam-anchored</option>
+            <option value="peak">Peak-inferred</option>
+          </select>
+          <select id="cy-conf" aria-label="Fit confidence">
+            <option value="hc">High confidence only</option>
+            <option value="">All fits</option>
+            <option value="lc">Low confidence only</option>
+          </select>
+          <button class="btn" id="cy-export" type="button">Export CSV</button>
+        </div>
+      </div>
+      <section class="panel">
+        <header><h2 id="cy-title">Cycles</h2><span class="unit" id="cy-page-info"></span></header>
+        <div class="table-wrap tall"><table class="grid-table sortable" id="cy-table"></table></div>
+        <div class="pager"><button class="btn" id="cy-prev" type="button">‹ Prev</button><button class="btn" id="cy-next" type="button">Next ›</button></div>
+      </section>
+    </section>
+
+    <!-- ============ Screening ============ -->
+    <section class="view" id="view-screen" hidden>
+      <div class="viewbar">
+        <h1>Re-steam screening</h1>
+        <div class="filters">
+          <div class="seg small" role="radiogroup" aria-label="Battery" id="sc-battery"></div>
+          <button class="btn" id="sc-export" type="button">Export CSV</button>
+        </div>
+      </div>
+      <p class="lead-note">Wells with their own steam in Petrinex and at least one high-confidence, steam-anchored cycle. Each is flagged on its latest priced cycle:
+        <span class="flag crit">Negative NPV</span> the cycle didn't pay back its steam at base assumptions;
+        <span class="flag warn">SOR rising</span> it needed at least 25% more steam per m³ of oil than the cycle before;
+        <span class="flag ok">OK</span> neither. These are screening flags for a closer look, not recommendations.</p>
+      <div class="kpis" id="sc-kpis"></div>
+      <section class="panel">
+        <header><h2>Steamed wells</h2><span class="unit" id="sc-count"></span></header>
+        <div class="table-wrap tall"><table class="grid-table sortable" id="sc-table"></table></div>
+      </section>
+    </section>
+
+    <!-- ============ Methodology ============ -->
+    <section class="view" id="view-method" hidden>
+      <div class="viewbar"><h1>Methodology</h1></div>
+      <div class="grid g2 doc">
+        <section class="panel prose">
+          <header><h2>Pipeline</h2></header>
+          <ol>
+            <li><b>Pull.</b> Monthly Petrinex volumetric files (Jan 2022 onward, refreshed automatically each month): well-level oil and hours on production for the two batteries, and every well-level steam injection row reported by the injection facilities.</li>
+            <li><b>Screen.</b> Wells under 6 months of history, wells that never reach 50 m³/month and 21 continuous-process (SA-SAGD-like) Nabiye wells are left out.</li>
+            <li><b>Downtime.</b> A month with less than 50% uptime (Petrinex Hours) and no steam within two months is downtime, not decline. It is interpolated for cycle detection and dropped from fits, like battery-wide outages.</li>
+            <li><b>Cycles.</b> If a well's own steam is in Petrinex, each steam episode is a cycle: it starts at the oil peak after the episode and ends when the next episode begins (steam-anchored). Otherwise cycles are inferred from oil peaks with relative prominence and 4-month spacing (peak-inferred).</li>
+            <li><b>Fit.</b> Exponential, harmonic and hyperbolic Arps per cycle on producing months, chosen by AICc. Short, poorly fitting or bound-pinned fits are flagged low confidence and not priced.</li>
+            <li><b>Steam.</b> Steam-anchored cycles carry their own episode's volume (CWE m³). Peak-inferred cycles are allocated steam at the Cold Lake scheme's trailing-12-month SOR from AER ST53 times the oil the cycle produced.</li>
+            <li><b>Price.</b> Monthly cash flow at WCS (WTI minus a flat differential) less opex, with steam paid in the months it was injected at fuel gas (2.8 GJ/m³ × gas price) plus a non-fuel charge, discounted from the first steam month.</li>
+          </ol>
+        </section>
+        <section class="panel prose">
+          <header><h2>Limits</h2></header>
+          <ul>
+            <li>Most Mahihkan producers took no steam through their own wellbore in 2022–2026; their production is driven by neighbouring injectors. Their cycles are inferred and their steam is an allocation, so read their economics as indicative.</li>
+            <li>Petrinex public files start in 2022, so "cycle 1" is the first cycle in the data, not the well's first.</li>
+            <li>No royalties, carbon pricing, diluent, abandonment liability or CAD conversion. Opex and non-fuel steam cost are illustrative.</li>
+            <li>About 72% of fitted cycles are low confidence. Late-life CSS cycles are short and often rise before they fall; Arps only declines.</li>
+            <li>Steam-to-peak lead is measured from the first steam month; Mahihkan episodes often run five or six months.</li>
+          </ul>
+          <p>Full detail is in the <a href="https://github.com/jasonou216/Petro-decline-curve#readme">README</a> and <a href="https://github.com/jasonou216/Petro-decline-curve/blob/main/KNOWN_ISSUES.md">known issues</a>.</p>
+        </section>
+        <section class="panel prose">
+          <header><h2>Glossary</h2></header>
+          <dl>
+            <dt>CSS</dt><dd>Cyclic steam stimulation: inject steam, soak, produce until the rate falls off, repeat.</dd>
+            <dt>CWE m³</dt><dd>Cold-water-equivalent volume of steam, the unit Petrinex and ST53 report.</dd>
+            <dt>SOR</dt><dd>Steam-oil ratio: m³ of steam per m³ of oil. Lower is more efficient.</dd>
+            <dt>qi, Di, b</dt><dd>Arps peak rate (m³/month), initial decline per month, and shape: b = 0 exponential, b = 1 harmonic.</dd>
+            <dt>EUR</dt><dd>The fitted curve summed over the cycle's own observed months, closer to "cycle cumulative" than a reserves number.</dd>
+            <dt>Uptime</dt><dd>Petrinex hours on production over calendar hours in the month.</dd>
+            <dt>NPV</dt><dd>Cycle cash flow discounted to the first steam month. USD, before royalties.</dd>
+          </dl>
+        </section>
+        <section class="panel prose">
+          <header><h2>Sources</h2></header>
+          <ul>
+            <li>Petrinex Alberta public volumetric data (production, hours, steam injection). Contains information licensed under the Government of Alberta / Petrinex public data terms. Crown copyright acknowledged.</li>
+            <li>AER ST53, Alberta In Situ Oil Sands Production Summary, scheme-level steam and bitumen.</li>
+            <li>WTI spot from the U.S. Energy Information Administration API.</li>
+          </ul>
+          <p class="muted">Non-commercial portfolio project. Not investment advice and not an asset valuation.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar" id="statusbar">
+    <span id="st-data"></span><span id="st-st53"></span><span id="st-wti"></span><span class="spacer"></span><span id="st-build"></span>
+  </footer>
+</body>
+</html>

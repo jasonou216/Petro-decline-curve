@@ -1,0 +1,91 @@
+# Keeps the published numbers current without anyone touching the repo.
+#
+#   monthly (20th): pulls any newly published Petrinex months (and re-pulls the
+#                   last 3, which operators amend), fetches the latest AER ST53,
+#                   re-runs cycles -> fits -> steam -> economics at the day's WTI,
+#                   regenerates bi_exports/ and site/data/.
+#   weekly (Mon):   rebuilds site/data/ only, so the "Use latest WTI" button and
+#                   status bar stay current between monthly runs.
+#
+# Every run that changes something commits it to main. Cloudflare Pages is
+# connected to this repo (build command: none, output directory: site), so the
+# commit redeploys the site; Streamlit Community Cloud redeploys app.py the same way.
+#
+# Setup: add an EIA_API_KEY repository secret (Settings -> Secrets -> Actions).
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "0 12 20 * *"  # monthly full refresh
+    - cron: "0 12 * * 1"   # weekly WTI-only rebuild
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = whole pipeline, site = rebuild site/data only"
+        type: choice
+        options: [full, site]
+        default: full
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '0 12 20 * *' && 'full' || 'site') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && pip install -e .
+
+      # Filtered per-month checkpoints (~35 MB); without them the first run
+      # re-downloads every month since 2022 (~460 MB, about 15 minutes).
+      - name: Restore Petrinex checkpoints
+        if: env.MODE == 'full'
+        uses: actions/cache@v4
+        with:
+          path: data/processed/monthly
+          key: petrinex-monthly-${{ github.run_id }}
+          restore-keys: petrinex-monthly-
+
+      - name: Full pipeline
+        if: env.MODE == 'full'
+        run: bash scripts/run_pipeline.sh
+
+      - name: Rebuild site data
+        if: env.MODE == 'site'
+        run: python scripts/build_site.py
+
+      - name: Unit tests
+        run: pytest -q
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Browser economics match the Python pipeline
+        run: node --test site/
+
+      - name: Commit refreshed outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/data notebooks/output data/processed bi_exports
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Data refresh ($MODE): $(date -u +%Y-%m-%d)"
+          git push
