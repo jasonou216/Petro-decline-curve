@@ -1,0 +1,49 @@
+{
+  "run_at": "2026-12-04T01:50:00+00:00",
+  "assumptions": {
+    "wti_price": {
+      "value": 86.72,
+      "source": "EIA API (live)",
+      "last_updated": "2026-12-01"
+    },
+    "wcs_differential": {
+      "value": 17.0,
+      "source": "typical range midpoint per industry commentary",
+      "last_updated": "2026-08-24"
+    },
+    "discount_rate": {
+      "value": 0.1,
+      "source": "standard O&G project evaluation convention",
+      "last_updated": "2026-08-24"
+    },
+    "opex_per_bbl": {
+      "value": 13.0,
+      "source": "illustrative CSS thermal assumption, not verified operator data",
+      "last_updated": "2026-08-24"
+    },
+    "gas_price_usd_per_gj": {
+      "value": 2.0,
+      "source": "AECO gas, illustrative: CAPP Apr 2026 outlook ~C$1.6/GJ for 2026, Nov 2026-Mar 2027 swaps ~C$3/GJ; ~US$2 midpoint incl. transport",
+      "last_updated": "2026-12-03"
+    },
+    "steam_fuel_gj_per_m3": {
+      "value": 2.8,
+      "source": "engineering estimate: ~2.4 GJ to raise 1 m3 of 15 C water to 80%-quality steam at ~10 MPa, over ~85% once-through generator efficiency",
+      "last_updated": "2026-12-03"
+    },
+    "steam_other_cost_per_m3": {
+      "value": 2.0,
+      "source": "illustrative non-fuel steam cost (water treating, generator O&M), not verified operator data; carbon pricing not included",
+      "last_updated": "2026-12-03"
+    },
+    "steam_lead_months": {
+      "value": 2,
+      "source": "fallback only, for cycles with no matched Petrinex steam. Imperial Cold Lake Directive 054 submissions (AER approval 8558): steam injection 4-6 weeks plus a soak of 2 days to several weeks",
+      "last_updated": "2026-10-12"
+    }
+  },
+  "derived": {
+    "wcs_price_usd_per_bbl": 69.72,
+    "steam_cost_usd_per_m3": 7.6
+  }
+}

@@ -25,22 +25,28 @@ Notes from going back over this project critically after the first version was w
 | 17 | Cycle numbers read as lifetime numbers; the dashboard didn't say which wells were left out | Glossary and README say cycles count from Jan 2022; `NewInWindow` flag; overview lists exclusions |
 | 18 | Sidetracks and redrills (well ID event suffix not 00) weren't flagged | `IsRedrill` flag; main finding unchanged without them |
 | 19 | Petrinex volumes had never been compared with the operator's own figures | `validate_against_filings.py`: 0-5% difference for 2023-24 |
+| 20 | Steam cost was a flat $200k per cycle, the biggest weakness in the economics | Real steam per cycle from Petrinex injection records (or ST53 scheme SOR x oil where a well has none), priced per m3 from gas price and fuel use |
+| 21 | Cycles were inferred from production peaks even where the steam dates are on record | Wells with their own steam get one cycle per steam episode (`detect_steam_cycles`) |
+| 22 | `data.py` dropped Petrinex's Hours, so a part-month shut-in looked like decline | Hours kept; partial-month downtime is masked from fits like outages (`downtime.py`) |
+| 23 | The run's WTI lived only in a text report, read back with a pattern match | `economics_run.json` stores every assumption the NPVs were run at |
+| 24 | The Streamlit what-if slider opened at today's WTI while stored NPVs used an older price, so it showed a change with nothing touched | Slider opens at the run price; the latest quote is shown beside it |
+| 25 | Data went stale until someone reran the pipeline by hand | Monthly GitHub Action reruns everything and commits the outputs |
 
-The detection and economics changes moved every headline number, so the pipeline was rerun in full. WTI is now $96.24 (6 Oct 2026), up from $83.90, which lifts NPV on its own.
+The steam changes moved every headline number, so the pipeline was rerun in full on Petrinex data through Oct 2026 at WTI $86.72 (1 Dec 2026). The negative-NPV share fell from 17% to 0.6%.
 
 ## Documented, not fixed
 
 | # | Issue | Where it's noted |
 |---|---|---|
 | 1 | Petrinex's Files API 404s before 2022-01; older data may exist elsewhere, not pursued | README > Limitations |
-| 2 | Detected "cycles" are decline segments, not confirmed steam jobs: median 8 months vs multi-year late cycles in the filings, 13-24% follow a zero month. Wider spacing and a steam-gap rule both kept the finding and neither raised the share of trusted fits, so no cut is clearly better without real steam dates | README > Limitations |
+| 2 | Wells with no steam of their own (4,404 cycles, all Mahihkan) still use peak-detected cycles, and their steam is an ST53 scheme-SOR allocation, not a measurement | README > Limitations |
 | 3 | LASER co-injection (~19 Mahihkan pads) and infill wells aren't modelled, no well-to-pad mapping | README > Limitations |
-| 4 | Only 11 wells that started inside the window have a 1st-to-2nd cycle transition (qi down in 64%, recovery in 45%), too few to say anything about true early cycles | README > Key findings |
+| 4 | Only 7 wells that started inside the window have a 1st-to-2nd cycle transition, too few to say anything about true early cycles | README > Key findings |
 | 5 | The SA-SAGD identification is inferred (timing, rate, location, and 662k vs 584k m3 for the S01 pad), the filings list no well IDs | README > Key findings |
 | 6 | The May 2026 Mahihkan well jump is assumed to be a reporting change, not confirmed | README > Limitations |
 | 7 | Outage detection is data-driven; the 2022-operating-year filing is missing, Nabiye 2026-05 and Mahihkan 2022-02 are flagged without corroboration | README > Limitations |
-| 8 | Steam cost is a flat $200k/cycle; negative-NPV share runs 2-26% across $50k-$300k and its rise with cycle position only shows at $200k+. The filings' steam-oil ratios imply ~$26/m3 of steam at $200k, probably conservative | README > Key findings |
-| 9 | Per-cycle economics vs pad-level shared costs: the operator keeps steaming pads this model would call 17% negative | README > Limitations |
+| 8 | Steam cost per m3 uses an illustrative AECO gas price ($2/GJ), 2.8 GJ/m3 and a flat $2/m3 non-fuel charge; no carbon pricing. Negative-NPV share runs 0.5-1.3% across $1-6/GJ | README > Key findings |
+| 9 | Per-cycle economics leave out shared pad and plant costs (water treatment, generator capital) | README > Limitations |
 | 10 | No diluent accounting, WCS priced against raw bitumen | README > Limitations |
 | 11 | No Crown royalty or abandonment/reclamation liability | README > Limitations |
 | 12 | `curve_fit` unweighted; no mid-month convention | README > Limitations |
@@ -48,7 +54,9 @@ The detection and economics changes moved every headline number, so the pipeline
 | 14 | `config.yaml`'s differential/opex cite general ranges, not one dated source | acceptable for an illustrative assumption |
 | 15 | EUR/NPV still project across shut-in and outage months excluded from the fit | README > Methodology notes |
 | 16 | USD stated, no CAD conversion; nominal 10% discount rate applied to flat cash flows | README > Limitations |
-| 17 | R2 >= 0.5 threshold isn't validated (0.7 keeps 69% of cycles and 70% of NPV) | README > Limitations |
+| 17 | R2 >= 0.5 threshold isn't validated (0.7 keeps 67% of cycles and 69% of NPV) | README > Limitations |
+| 18 | About 80% of steam-anchored cycles are low confidence, mostly too few producing months before the next steam job | README > Key findings |
+| 19 | ST53 is scheme-wide (all Imperial Cold Lake plants), not battery-specific | README > Limitations |
 
 ---
 

@@ -1,8 +1,10 @@
 # Cold Lake CSS Decline Dashboard
 
-Per-cycle Arps decline curve analysis and project economics for two Cold Lake CSS batteries, built on real Alberta production data (Petrinex). Live dashboard:
-[cold-lake-petro-decline.streamlit.app](https://cold-lake-petro-decline.streamlit.app/)
-Power BI Report: [petro-decline-curve.pbix](https://github.com/jasonou216/Petro-decline-curve/blob/main/powerbi/petro-decline-curve.pbix)
+Per-cycle Arps decline curve analysis and steam-based project economics for two Cold Lake CSS batteries, built on public Alberta data: Petrinex monthly volumes (oil, hours on, steam injected per well) and the AER's ST53 in-situ scheme report. The data refreshes itself every month.
+
+- **Web app** (static, no server): [cold-lake-css-analytics.pages.dev](https://cold-lake-css-analytics.pages.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports
+- **Streamlit dashboard**: [cold-lake-petro-decline.streamlit.app](https://cold-lake-petro-decline.streamlit.app/)
+- **Power BI report**: [petro-decline-curve.pbix](https://github.com/jasonou216/Petro-decline-curve/blob/main/powerbi/petro-decline-curve.pbix)
 
 ## Preview
 
@@ -30,12 +32,12 @@ Cold Lake bitumen is too thick to flow on its own (about 100,000 cP at 13 C), so
 
 | Battery | Operator | Wells | HC cycles | Avg. HC cycles/well | EUR (m3) | NPV | Wells w/ negative NPV | Cycles w/ negative NPV |
 |---|---|---|---|---|---|---|---|---|
-| Mahihkan Battery 02-21 | Imperial Oil | 1,298 | 1,480 | 1.14 | 4,060,761 | $1,300,360,032 | 15.0% (of 944) | 19.2% |
-| Nabiye 11-23 | Imperial Oil | 260 | 441 | 1.70 | 1,464,525 | $494,450,588 | 6.9% (of 231) | 11.6% |
+| Mahihkan Battery 02-21 | Imperial Oil | 1,467 | 1,362 | 0.93 | 3,800,875 | $1,130,773,825 | 0.9% (of 851) | 0.6% |
+| Nabiye 11-23 | Imperial Oil | 260 | 137 | 0.53 | 622,532 | $177,135,122 | 0.0% (of 120) | 0.7% |
 
-Combined: 69.4% of fitted cycles are low confidence, 17.4% of high-confidence cycles are negative NPV, total modelled NPV $1,794,810,620 at WTI $96.24 (EIA, 6 Oct 2026), mean $934k and median $443k **per cycle**. **"Modelled NPV" is not an asset valuation**, see Key findings and Limitations. EUR is in m3 (Petrinex's unit). "Avg. HC cycles/well" is out of every analyzed well, including the half with zero or one.
+Combined (Petrinex through Oct 2026): 72.5% of fitted cycles are low confidence, 0.6% of high-confidence cycles are negative NPV, total modelled NPV $1,307,908,947 at WTI $86.72 (EIA, 1 Dec 2026), mean $873k and median $456k **per cycle**. The exact assumptions the stored NPVs were run at are in [`notebooks/output/economics_run.json`](notebooks/output/economics_run.json). **"Modelled NPV" is not an asset valuation**, see Key findings and Limitations. EUR is in m3 (Petrinex's unit). "Avg. HC cycles/well" is out of every analyzed well, including the half with zero or one.
 
-Not analyzed: 21 continuous-process wells (see Methodology), 184 Mahihkan wells with under six months of history, and 101 wells that never top 50 m3/month. Battery volumes match the rates Imperial reported to the AER within 0-5% for 2023-24 (`notebooks/output/filings_validation.txt`).
+Not analyzed: 21 continuous-process wells (see Methodology), 13 wells with under six months of history, and 115 wells that never top 50 m3/month. Battery volumes match the rates Imperial reported to the AER within 0-5% for 2023-24 (`notebooks/output/filings_validation.txt`).
 
 ## Theory
 
@@ -43,49 +45,60 @@ Not analyzed: 21 continuous-process wells (see Methodology), 184 Mahihkan wells 
 
 **EUR**: `EUR = sum(t=0..T-1) q(t)`, where T is the cycle's observed duration, not an economic limit. Summed on the same monthly grid NPV uses, so the two are always consistent.
 
-**NPV**: `NPV = sum(t) [q_t * (price - opex) / (1+r)^t] - steam_cost`. Price is WCS (WTI minus differential): a single day's live EIA spot quote held flat for the whole projection, not a forward strip, with a `config.yaml` fallback. Steam is paid two months before first production (injection plus soak, per the AER filings), so NPV and payback run from the spend.
+**NPV**: `NPV = sum(t) [q_t * (price - opex) - steam_t * steam_cost_per_m3] / (1+r)^t`, monthly from the first month of steam. Price is WCS (WTI minus differential): a single day's live EIA spot quote held flat for the whole projection, not a forward strip, with a `config.yaml` fallback. Steam is paid in the months it was actually injected, at `fuel (2.8 GJ/m3) x gas price ($2.00/GJ) + $2/m3 non-fuel = $7.60/m3`; production starts at the cycle's observed steam-to-peak lead.
 
 ## Methodology notes
 
 - **Which wells**: each producer is profiled first (`wells.py`). Left out: wells with under 6 months of history, wells under 50 m3/month, and 21 Nabiye wells running 3,500-7,500 m3/month with no shut-in since mid-2024, which is how an SA-SAGD pad behaves, not a CSS well (SAGD produces continuously, no steam cycles). Sidetracks (well ID event suffix not 00) and wells that started inside the window are flagged, not excluded.
-- **Cycle detection**: peak detection with relative/local prominence (a peak must clear its own preceding trough, not the well's all-time max), 4-month minimum spacing, startup ramp excluded. The 40% prominence threshold was checked, not assumed: 25 rejected near-miss candidates (30-40% band) judged by eye, ~60% were confirmed noise.
+- **Steam (Petrinex)**: steam injection is reported per well at the injection facilities (`ActivityID=INJ`, `ProductID=STEAM`). Months of steam at most one month apart form one steam episode. A well with its own steam gets **steam-anchored cycles**: each episode starts a cycle, the cycle's decline starts at the oil peak within six months of the episode ending, and it ends the month before the next episode. That cycle carries its real steam volume and monthly schedule into the economics.
+- **Steam (AER ST53)**: wells with no steam through their own wellbore (most of Mahihkan, see Key findings) keep peak-detected cycles and are charged the Imperial Cold Lake scheme's trailing-12-month steam-oil ratio from ST53 (approval 8558) times the oil the cycle produced, labelled `st53_sor_allocation` everywhere it appears.
+- **Hours on (downtime)**: Petrinex's `Hours` field is kept. For wells with steam, a month under 50% uptime with no steam within two months is downtime (shut-in for part of the month, not decline): interpolated for detection and dropped from fits, like plant outages. 2,211 well-months are flagged.
+- **Cycle detection (no own steam)**: peak detection with relative/local prominence (a peak must clear its own preceding trough, not the well's all-time max), 4-month minimum spacing, startup ramp excluded. The 40% prominence threshold was checked, not assumed: 25 rejected near-miss candidates (30-40% band) judged by eye, ~60% were confirmed noise.
 - **Plant outages**: a shutdown cuts every well at once and the recovery looks like a wave of re-steams (Nabiye had 67 cycle starts in Nov 2023 against a monthly median of 27 before masking). Months where a battery runs under 80% of its rolling baseline are interpolated for detection and dropped from fits. The detector finds Nabiye's documented Aug-Sep 2023 shutdown and the slow recovery after it.
-- **Confidence flagging**: low confidence if the cycle is too short, R2 is poor, a parameter hits its bound, or too few producing months remain. About 69% are flagged, and the share barely moves when cycles are cut differently (see below), so it comes from the shape of the data: late-life production within a cycle often rises then falls, and Arps curves only decline. Excluded from EUR/NPV totals.
+- **Confidence flagging**: low confidence if the cycle is too short, R2 is poor, a parameter hits its bound, or too few producing months remain. About 72% are flagged, and the share barely moves when cycles are cut differently (see below), so it comes from the shape of the data: late-life production within a cycle often rises then falls, and Arps curves only decline. Excluded from EUR/NPV totals.
 - **Shut-in months are excluded from fitting, not from EUR/NPV.** The curve fits producing months only, but still projects across the cycle's full duration, so a real mid-cycle interruption gets modeled revenue it didn't earn. Deliberate choice.
 
 ## Key findings
 
-- **Recovery drops cycle-over-cycle.** From a well's 1st to its 2nd high-confidence cycle, qi falls in 71% of 588 wells and per-cycle recovery in 62% (Mahihkan 68% / 59%, Nabiye 77% / 70%). The direction held in all five detection settings tried (qi 61-86%, recovery 52-86%) and with sidetracks excluded (70% / 62%), but the size depends on how cycles are cut (`notebooks/output/sensitivity_report.txt`). Imperial's filings say the same thing for CSS in general: more steam each cycle to repressurize, wells communicating, more heat lost to the overburden.
-- **"Cycle 1" is the first cycle in the data, not the first of the well's life.** Mahihkan has produced since 1985, so most cycles here are mid or late life. Only the 60 wells that started inside the window have lifetime numbers, and just 11 of them have a 1st-to-2nd transition (qi falls in 64%, recovery in 45%), too few to say anything. 587 of the 1,175 wells with a usable fit (50%) have exactly one high-confidence cycle, 87% of them Mahihkan.
+- **Recovery drops cycle-over-cycle.** From a well's 1st to its 2nd high-confidence cycle, qi falls in 69% of 401 wells and per-cycle recovery in 59% (Mahihkan 69% / 59%, Nabiye 73% / 47% of only 15 wells). The direction held in all five peak-detection settings tried (qi 59-83%, recovery 44-86%) and with sidetracks excluded (69% / 59%), but the size depends on how cycles are cut (`notebooks/output/sensitivity_report.txt`). Imperial's filings say the same thing for CSS in general: more steam each cycle to repressurize, wells communicating, more heat lost to the overburden.
+- **"Cycle 1" is the first cycle in the data, not the first of the well's life.** Mahihkan has produced since 1985, so most cycles here are mid or late life. Only wells that started inside the window have lifetime numbers, and just 7 of them have a 1st-to-2nd transition, too few to say anything.
+- **Most Mahihkan producers are not steamed through their own wellbore.** Only 248 of 1,279 fittable Mahihkan wells show steam in Petrinex in 2022-2026, while 94 dedicated injectors take steam and never produce: in this window Mahihkan behaves more like a steamflood driven by neighbouring injectors than well-by-well CSS. Nabiye is classic CSS: 259 of 259 wells are steamed directly. The battery's own steam/oil ratio (1.0-1.7 at Mahihkan) sits well below the scheme's ST53 SOR (4.0-4.7) because steam into neighbouring injectors isn't counted against it, which is why those wells are charged the scheme SOR instead.
+- **Steam cycles are real but often short.** Steam-anchored cycles have a median steam-start-to-peak lead of 5-7 months and a median cycle SOR of 5.75 (Mahihkan) and 8.47 (Nabiye). About 80% of them are low confidence, mostly too few producing months to fit before the next steam job, which is an honest result of anchoring cycles to real steam rather than to every production hump.
 - **SA-SAGD wells were driving the totals, and are now out.** In an earlier run those 21 wells were 7 of the 12 highest-NPV wells and a third of Nabiye's NPV. Imperial's 2025 filing says its first commercial SA-SAGD pad (S01, Grand Rapids) started producing at Nabiye in 2024, and the 21 wells' 2024 volume (662k m3) is within 13% of the 584k m3 reported for that pad. The filings list no well IDs, so the match is inferred from timing, rate and location. With them gone the top 10 wells are 8.4% of NPV.
 - **NPV/EUR totals are a scale illustration, not the headline.** Real barrels under illustrative cost assumptions.
-- **The negative-NPV share is mostly the steam-cost assumption.** It runs from 2% to 26% of cycles as the flat steam cost goes from $50k to $300k per cycle, and its rise with cycle position (14% to 20% at $200k) only appears at $200k and above. The filings' steam-oil ratios (Mahihkan about 4.5-5) put steam for the median cycle near 7,700 m3, so $200k is roughly $26 per m3 of steam, well above what I'd expect fuel alone to cost, so the base case is probably conservative. Treat it as a sensitivity, not a result.
+- **Tying steam cost to real steam volumes removed most of the "negative NPV" result.** The old flat $200k per cycle (about $26/m3) scored 17% of cycles negative. Charging each cycle's actual or ST53-allocated steam at $7.60/m3 gives 0.6%; the median Petrinex-steamed cycle uses 23,000 m3 and costs $175k, the median allocated cycle $44k. The result is now driven by the gas price: 0.5% negative at $1/GJ, 1.3% at $6/GJ (`economics_full_report.txt`, section 5). Carbon pricing on steam-generation emissions isn't included and would raise it.
 
 ## Limitations
 
 - Petrinex's Files API 404s before 2022-01. The filings put first production at Mahihkan in 1985 and Nabiye in 2015, and older data may exist through other Petrinex/AER channels (their catalogue references data back to 2002), not pursued here.
-- **A detected cycle is a decline segment after a production peak, not a confirmed steam job.** The median complete cycle is 8 months and 2% run 24 months or more, where the filings describe multi-year late-life cycles; only 13-24% of detected starts follow a zero-production month. Some of them are probably production humps or uplift from nearby infill wells being steamed. Cutting cycles differently (12-month spacing, or requiring a steam gap) didn't change the main finding and didn't improve the share of trusted fits (31-34% with wider spacing, 17-23% with a steam-gap rule), so I couldn't find a cut that's clearly better. Resolving it needs real steam dates.
+- **Cycles on wells without their own steam are still decline segments after a production peak, not confirmed steam jobs** (4,404 of 5,450 fittable cycles, all at Mahihkan). Their steam is an allocation at the scheme SOR, not a measurement. Steam-anchored cycles (1,046) are tied to real injection.
+- **ST53 is scheme-wide.** The Cold Lake scheme (approval 8558) covers all of Imperial's Cold Lake plants, so its SOR is an average across them, not these two batteries.
 - **Not modelled:** LASER diluent co-injection (about 19 Mahihkan pads per the filings, which Imperial says can add more than 5% of effective bitumen in place on late cycles) and infill wells. There's no well-to-pad mapping to flag them. LASER should lift later cycles, which would hide part of the decline rather than create it.
 - **Sidetracks** (46 wells, 3%) have a first-cycle EUR about 2.7x other wells'. Flagged, left in; excluding them doesn't change the main finding.
 - **Reporting change at Mahihkan:** 184 wells first appear in May 2026, the month the battery's well count jumps by about 190 and its rate by 16%. It looks like a facility change rather than drilling (the filings report a handful of drilled or redrilled wells a year), but I can't confirm it from the data.
 - **Outage detection is data-driven.** The 2022-operating-year filing wasn't available, so only Nabiye's 2023 shutdown is corroborated; it also flags Nabiye in May 2026 and Mahihkan in Feb 2022.
 - Revenue is priced at the WCS blended rate against raw bitumen volume with only a flat differential; a real bitumen netback nets out diluent (condensate, ~25-30% of WCS) separately, so netback here is optimistic.
 - **No Crown royalty or abandonment/reclamation liability.** Alberta oil sands royalty is ~1-9% of gross pre-payout, 25-40% of net post-payout. Not modeled at all, materially overstates every NPV figure.
-- Economics are per cycle. Imperial abandons pads at "end of economic viability" (28-62% of effective bitumen in place recovered) but keeps steaming most pads, while this model scores 17% of cycles negative, so shared pad-level costs and the flat steam cost matter more than the sign of any one cycle.
+- Economics are per cycle; shared pad and plant costs (water treatment, steam-generator capital, carbon pricing) aren't allocated. The steam cost is fuel plus a flat non-fuel charge per m3 at an illustrative AECO gas price.
 - All monetary figures are USD. Alberta opex is normally quoted CAD; no conversion applied. The 10% discount rate is nominal but applied to flat, non-escalating cash flows, which understates true NPV.
-- The R2 >= 0.5 "high confidence" threshold is a starting guess, not validated. Tightening to 0.7 keeps 69% of cycles and 70% of NPV, so the totals don't lean on the low-R2 band.
+- The R2 >= 0.5 "high confidence" threshold is a starting guess, not validated. Tightening to 0.7 keeps 67% of cycles and 69% of NPV, so the totals don't lean on the low-R2 band.
 - The two batteries are a hardcoded constant (`TARGET_BATTERIES` in `data.py`), not a runtime parameter. Built for CSS thermal specifically, wouldn't hold for conventional or SAGD without adaptation.
 - IRR can hit meaningless thousands-of-percent values for a tiny/front-loaded cost basis; NPV is the reliable number. IRR is also undefined (not a bug) when a cash flow never goes negative, shown as "n/a (never negative)".
 - Production is the instantaneous monthly rate (no mid-month convention). Curve fitting is unweighted, so early high-rate months dominate more than the tail, which is what EUR and late-cycle economics hinge on.
 
 ## Sources
 
+Petrinex Alberta public volumetric data (monthly Vol CSVs, 2022-01 onward). AER ST53, Alberta In Situ Oil Sands Production Summary (monthly, scheme 8558). EIA WTI spot (RWTC).
+
 Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (approval 8558): 2021 operating year (June 2022), 2023 (June 2024), 2024 (June 2025). Used for cycle and steam timing, plant bitumen rates, and the SA-SAGD, LASER, infill and outage context above. The 2022-operating-year submission wasn't available.
 
 ## Files
 
+- [`site/`](site/): the static web app (plain HTML/JS, Plotly), hosted on Cloudflare Pages; `site/econ.js` re-implements the NPV model and `site/econ.test.mjs` checks it against the Python output to the cent
 - [`app.py`](app.py): Streamlit dashboard (7 panels, 2 tabs)
-- [`src/petro_decline/data.py`](src/petro_decline/data.py): Petrinex pull, filtering, injector ID
+- [`src/petro_decline/data.py`](src/petro_decline/data.py): Petrinex pull (oil, Hours, steam injection), filtering, injector ID
+- [`src/petro_decline/steam.py`](src/petro_decline/steam.py): steam episodes, schedules, ST53 reader
+- [`src/petro_decline/downtime.py`](src/petro_decline/downtime.py): partial-month shut-ins from Petrinex Hours
 - [`src/petro_decline/wells.py`](src/petro_decline/wells.py): per-well profile, eligibility and sidetrack/new-well flags
 - [`src/petro_decline/outages.py`](src/petro_decline/outages.py): plant-outage months
 - [`src/petro_decline/cycles.py`](src/petro_decline/cycles.py): cycle detection
@@ -95,6 +108,9 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 - [`config.yaml`](config.yaml): sourced economic assumptions
 - [`tests/`](tests/): unit tests, one file per `src/petro_decline/` module
 - [`notebooks/detect_cycles_full.py`](notebooks/detect_cycles_full.py): full-scale cycle detection (feeds `decline.py`)
+- [`notebooks/steam_attribution_full.py`](notebooks/steam_attribution_full.py): steam per cycle (Petrinex or ST53 allocation) and the battery-vs-scheme SOR check
+- [`scripts/run_pipeline.sh`](scripts/run_pipeline.sh): the whole refresh, end to end; [`scripts/build_site.py`](scripts/build_site.py) exports `site/data/`
+- [`.github/workflows/refresh-data.yml`](.github/workflows/refresh-data.yml): monthly full refresh and weekly WTI update, committed back to `main`
 - [`notebooks/sensitivity_checks.py`](notebooks/sensitivity_checks.py): reruns detection under other settings, splits the main finding by well group
 - [`notebooks/validate_against_filings.py`](notebooks/validate_against_filings.py): Petrinex volumes vs. Imperial's AER-reported rates
 - `data/processed/`, `notebooks/output/`: pipeline outputs, committed so the dashboard runs without re-pulling data
@@ -104,9 +120,13 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 
 Pipeline diagram (data sources through to both the dashboard and the Power BI export) is in [`docs/architecture.md`](docs/architecture.md).
 
+## Automatic refresh
+
+A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare Pages and Streamlit both redeploy from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
+
 ## Power BI companion report
 
-A second, separate look at the same data: [`powerbi/petro-decline-curve.pbix`](powerbi/petro-decline-curve.pbix), built in Power BI Desktop against the star schema in `bi_exports/` (`dim_battery`, `dim_well`, `fact_cycle`). DAX measure definitions are in [`docs/power_bi_measures.md`](docs/power_bi_measures.md). Requires Power BI Desktop (free, Windows) to open.
+A second, separate look at the same data: [`powerbi/petro-decline-curve.pbix`](powerbi/petro-decline-curve.pbix), built in Power BI Desktop against the star schema in `bi_exports/` (`dim_battery`, `dim_well`, `fact_cycle`, `fact_well_month`). DAX measure definitions are in [`docs/power_bi_measures.md`](docs/power_bi_measures.md). Requires Power BI Desktop (free, Windows) to open.
 
 ## How to run
 
@@ -124,7 +144,7 @@ streamlit run app.py
 
 ## Tools
 
-Python, pandas, numpy, scipy, Streamlit, Plotly, PyYAML, python-dotenv, Petrinex public API, EIA public API.
+Python, pandas, numpy, scipy, Streamlit, Plotly (Python and JS), PyYAML, python-dotenv, Petrinex public API, AER ST53, EIA public API, GitHub Actions, Cloudflare Pages, Power BI.
 
 ## Data license
 

@@ -4,9 +4,12 @@
 flowchart TB
     Petrinex(("Petrinex<br/>public API"))
     EIA(("EIA<br/>public API"))
+    ST53(("AER ST53<br/>scheme report"))
 
     subgraph Pipeline["Offline pipeline (notebooks/ + src/petro_decline)"]
-        DataPy["data.py"]
+        DataPy["data.py<br/>oil, Hours, steam"]
+        SteamPy["steam.py<br/>episodes, ST53 SOR"]
+        DowntimePy["downtime.py<br/>partial-month shut-ins"]
         WellsPy["wells.py<br/>eligibility flags"]
         OutagesPy["outages.py<br/>plant outage months"]
         CyclesPy["cycles.py<br/>cycle detection"]
@@ -15,7 +18,9 @@ flowchart TB
         EconomicsPy["economics.py"]
     end
 
-    Processed[("data/processed/<br/>*_well_level.csv")]
+    Processed[("data/processed/<br/>*_well_level.csv, *_steam.csv")]
+    CycleSteam[("cycle_steam_full.csv")]
+    RunJson[("economics_run.json")]
     Profiles[("well_profiles.csv")]
     CyclesFull[("cycles_full.csv")]
     FitsFull[("decline_fits_full.csv")]
@@ -26,6 +31,14 @@ flowchart TB
     Processed --> WellsPy
     WellsPy --> Profiles
     Processed --> OutagesPy
+    Processed --> SteamPy
+    Processed --> DowntimePy
+    ST53 --> SteamPy
+    SteamPy -->|steam episodes anchor cycles| CyclesPy
+    DowntimePy -->|downtime interpolated| CyclesPy
+    DowntimePy -.->|downtime dropped| DeclinePy
+    SteamPy -->|own steam or scheme SOR x oil| CycleSteam
+    CycleSteam --> EconomicsPy
     Processed -->|monthly series| CyclesPy
     Profiles -->|eligible wells| CyclesPy
     OutagesPy -->|outage months interpolated| CyclesPy
@@ -37,11 +50,15 @@ flowchart TB
     EurPy -->|EUR| EconomicsPy
     EIA -.->|live price,<br/>config.yaml fallback| EconomicsPy
     EconomicsPy --> EconFull
+    EconomicsPy --> RunJson
 
     App["app.py<br/>(Streamlit dashboard)"]
     BiExport["bi_export.py"]
     BiCsvs[("bi_exports/*.csv")]
     Pbix["Power BI report<br/>(.pbix)"]
+    BuildSite["build_site.py"]
+    SiteData[("site/data/*.json")]
+    Site["site/<br/>(static web app,<br/>Cloudflare Pages)"]
 
     Processed --> App
     Profiles --> App
@@ -55,8 +72,16 @@ flowchart TB
     FitsFull --> BiExport
     EconFull --> BiExport
     BiExport --> BiCsvs
-    BiCsvs -->|manual import| Pbix
+    BiCsvs -->|refresh in Power BI Desktop| Pbix
+    EconFull --> BuildSite
+    CycleSteam --> BuildSite
+    RunJson --> BuildSite
+    Processed --> BuildSite
+    BuildSite --> SiteData --> Site
+    RunJson --> App
 ```
+
+The whole chain runs from `scripts/run_pipeline.sh`. `.github/workflows/refresh-data.yml` runs it monthly (and only `build_site.py` weekly, for the latest WTI), tests the result, and commits it; Cloudflare Pages and Streamlit Community Cloud redeploy from that commit.
 
 `app.py` reads the committed CSVs for its headline numbers, but also calls `decline.py` and `economics.py` directly at runtime (redrawing fitted curves, live what-if repricing), it isn't purely a static-file reader. `bi_export.py` only ever reads already-computed CSVs, it has no API or pricing dependency of its own.
 

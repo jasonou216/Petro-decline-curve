@@ -1,0 +1,13 @@
+=== Cycle basis and steam coverage ===
+Mahihkan Battery 02-21: 248 of 1279 wells have their own steam in Petrinex; 342 of 4746 fittable cycles are steam-anchored; they carry 98.0% of the battery's 19,952,113 m3 of well steam
+  steam-anchored cycles: median steam 24,279 m3, median steam-start-to-peak 7 months, median cycle SOR 5.75
+Nabiye 11-23: 259 of 259 wells have their own steam in Petrinex; 704 of 704 fittable cycles are steam-anchored; they carry 94.4% of the battery's 20,003,518 m3 of well steam
+  steam-anchored cycles: median steam 15,859 m3, median steam-start-to-peak 5 months, median cycle SOR 8.47
+
+=== Battery steam/oil vs ST53 Cold Lake scheme SOR (approval 8558) ===
+year | Mahihkan Battery 02-21 | Nabiye 11-23 | ST53 scheme
+2022 | 1.69 | 4.63 | 4.39
+2023 | 1.67 | 6.52 | 4.71
+2024 | 1.12 | 2.73 | 4.28
+2025 | 1.17 | 1.57 | 4.19
+2026 | 1.00 | 1.59 | 4.04

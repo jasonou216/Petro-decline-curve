@@ -1,99 +1,99 @@
 
 ======================================================================
-Combined (n=1921 high-confidence cycles)
+Combined (n=1499 high-confidence cycles)
 ======================================================================
 --- Within-well trajectory: Combined ---
-  1st HC cycle -> 2nd HC cycle (588 wells):
-    qi: 173 up (29.4%) / 415 down (70.6%) of 588 wells
-    Di: 292 up (49.7%) / 296 down (50.3%) of 588 wells
-    b: 146 up (24.8%) / 137 down (23.3%), 305 flat of 588 wells
-    EUR: 223 up (37.9%) / 365 down (62.1%) of 588 wells
-  2nd HC cycle -> 3rd HC cycle (142 wells):
-    qi: 46 up (32.4%) / 96 down (67.6%) of 142 wells
-    Di: 70 up (49.3%) / 72 down (50.7%) of 142 wells
-    b: 37 up (26.1%) / 36 down (25.4%), 69 flat of 142 wells
-    EUR: 50 up (35.2%) / 92 down (64.8%) of 142 wells
-  3-point monotonic trend classification (142 wells with 3+ HC cycles):
-    qi: 7 monotonic-increasing, 65 monotonic-decreasing, 70 mixed/non-monotonic (of 142)
-    Di: 24 monotonic-increasing, 21 monotonic-decreasing, 97 mixed/non-monotonic (of 142)
-    b: 0 monotonic-increasing, 0 monotonic-decreasing, 142 mixed/non-monotonic (of 142)
-    EUR: 10 monotonic-increasing, 50 monotonic-decreasing, 82 mixed/non-monotonic (of 142)
+  1st HC cycle -> 2nd HC cycle (401 wells):
+    qi: 123 up (30.7%) / 278 down (69.3%) of 401 wells
+    Di: 196 up (48.9%) / 205 down (51.1%) of 401 wells
+    b: 110 up (27.4%) / 94 down (23.4%), 197 flat of 401 wells
+    EUR: 165 up (41.1%) / 236 down (58.9%) of 401 wells
+  2nd HC cycle -> 3rd HC cycle (108 wells):
+    qi: 36 up (33.3%) / 72 down (66.7%) of 108 wells
+    Di: 57 up (52.8%) / 51 down (47.2%) of 108 wells
+    b: 28 up (25.9%) / 29 down (26.9%), 51 flat of 108 wells
+    EUR: 40 up (37.0%) / 68 down (63.0%) of 108 wells
+  3-point monotonic trend classification (108 wells with 3+ HC cycles):
+    qi: 7 monotonic-increasing, 48 monotonic-decreasing, 53 mixed/non-monotonic (of 108)
+    Di: 24 monotonic-increasing, 12 monotonic-decreasing, 72 mixed/non-monotonic (of 108)
+    b: 0 monotonic-increasing, 0 monotonic-decreasing, 108 mixed/non-monotonic (of 108)
+    EUR: 6 monotonic-increasing, 38 monotonic-decreasing, 64 mixed/non-monotonic (of 108)
 
 --- Cross-sectional: Combined ---
-  1st-position: n=517, 3rd+-position: n=967
-    qi: median 1st=344.4, median 3rd+=263 (down from 1st to 3rd+)
-    Di: median 1st=0.2352, median 3rd+=0.243 (up from 1st to 3rd+)
+  1st-position: n=452, 3rd+-position: n=717
+    qi: median 1st=308.9, median 3rd+=230 (down from 1st to 3rd+)
+    Di: median 1st=0.1986, median 3rd+=0.2207 (up from 1st to 3rd+)
     b: median 1st=0, median 3rd+=1 (up from 1st to 3rd+)
-    EUR: median 1st=1959, median 3rd+=1309 (down from 1st to 3rd+)
+    EUR: median 1st=1823, median 3rd+=1190 (down from 1st to 3rd+)
 
 --- Agreement check: Combined ---
-    qi: within-well majority=down (173up/415down), cross-sectional=down -> AGREE
-    Di: within-well majority=down (292up/296down), cross-sectional=up -> DIVERGE
-    b: within-well majority=up (146up/137down), cross-sectional=up -> AGREE
-    EUR: within-well majority=down (223up/365down), cross-sectional=down -> AGREE
+    qi: within-well majority=down (123up/278down), cross-sectional=down -> AGREE
+    Di: within-well majority=down (196up/205down), cross-sectional=up -> DIVERGE
+    b: within-well majority=up (110up/94down), cross-sectional=up -> AGREE
+    EUR: within-well majority=down (165up/236down), cross-sectional=down -> AGREE
 
 ======================================================================
-Mahihkan Battery 02-21 (n=1480 high-confidence cycles)
+Mahihkan Battery 02-21 (n=1362 high-confidence cycles)
 ======================================================================
 --- Within-well trajectory: Mahihkan Battery 02-21 ---
-  1st HC cycle -> 2nd HC cycle (432 wells):
-    qi: 137 up (31.7%) / 295 down (68.3%) of 432 wells
-    Di: 216 up (50.0%) / 216 down (50.0%) of 432 wells
-    b: 111 up (25.7%) / 104 down (24.1%), 217 flat of 432 wells
-    EUR: 176 up (40.7%) / 256 down (59.3%) of 432 wells
-  2nd HC cycle -> 3rd HC cycle (93 wells):
-    qi: 31 up (33.3%) / 62 down (66.7%) of 93 wells
-    Di: 46 up (49.5%) / 47 down (50.5%) of 93 wells
-    b: 25 up (26.9%) / 26 down (28.0%), 42 flat of 93 wells
-    EUR: 33 up (35.5%) / 60 down (64.5%) of 93 wells
-  3-point monotonic trend classification (93 wells with 3+ HC cycles):
-    qi: 5 monotonic-increasing, 39 monotonic-decreasing, 49 mixed/non-monotonic (of 93)
-    Di: 18 monotonic-increasing, 15 monotonic-decreasing, 60 mixed/non-monotonic (of 93)
-    b: 0 monotonic-increasing, 0 monotonic-decreasing, 93 mixed/non-monotonic (of 93)
-    EUR: 6 monotonic-increasing, 30 monotonic-decreasing, 57 mixed/non-monotonic (of 93)
+  1st HC cycle -> 2nd HC cycle (386 wells):
+    qi: 119 up (30.8%) / 267 down (69.2%) of 386 wells
+    Di: 192 up (49.7%) / 194 down (50.3%) of 386 wells
+    b: 104 up (26.9%) / 91 down (23.6%), 191 flat of 386 wells
+    EUR: 157 up (40.7%) / 229 down (59.3%) of 386 wells
+  2nd HC cycle -> 3rd HC cycle (106 wells):
+    qi: 34 up (32.1%) / 72 down (67.9%) of 106 wells
+    Di: 56 up (52.8%) / 50 down (47.2%) of 106 wells
+    b: 28 up (26.4%) / 28 down (26.4%), 50 flat of 106 wells
+    EUR: 38 up (35.8%) / 68 down (64.2%) of 106 wells
+  3-point monotonic trend classification (106 wells with 3+ HC cycles):
+    qi: 7 monotonic-increasing, 48 monotonic-decreasing, 51 mixed/non-monotonic (of 106)
+    Di: 24 monotonic-increasing, 11 monotonic-decreasing, 71 mixed/non-monotonic (of 106)
+    b: 0 monotonic-increasing, 0 monotonic-decreasing, 106 mixed/non-monotonic (of 106)
+    EUR: 6 monotonic-increasing, 38 monotonic-decreasing, 62 mixed/non-monotonic (of 106)
 
 --- Cross-sectional: Mahihkan Battery 02-21 ---
-  1st-position: n=416, 3rd+-position: n=718
-    qi: median 1st=316.7, median 3rd+=252.1 (down from 1st to 3rd+)
-    Di: median 1st=0.2176, median 3rd+=0.2346 (up from 1st to 3rd+)
+  1st-position: n=374, 3rd+-position: n=686
+    qi: median 1st=313.1, median 3rd+=227.1 (down from 1st to 3rd+)
+    Di: median 1st=0.2089, median 3rd+=0.2213 (up from 1st to 3rd+)
     b: median 1st=0, median 3rd+=1 (up from 1st to 3rd+)
-    EUR: median 1st=1676, median 3rd+=1246 (down from 1st to 3rd+)
+    EUR: median 1st=1698, median 3rd+=1144 (down from 1st to 3rd+)
 
 --- Agreement check: Mahihkan Battery 02-21 ---
-    qi: within-well majority=down (137up/295down), cross-sectional=down -> AGREE
-    Di: within-well majority=flat (216up/216down), cross-sectional=up -> FLAT/INCONCLUSIVE
-    b: within-well majority=up (111up/104down), cross-sectional=up -> AGREE
-    EUR: within-well majority=down (176up/256down), cross-sectional=down -> AGREE
+    qi: within-well majority=down (119up/267down), cross-sectional=down -> AGREE
+    Di: within-well majority=down (192up/194down), cross-sectional=up -> DIVERGE
+    b: within-well majority=up (104up/91down), cross-sectional=up -> AGREE
+    EUR: within-well majority=down (157up/229down), cross-sectional=down -> AGREE
 
 ======================================================================
-Nabiye 11-23 (n=441 high-confidence cycles)
+Nabiye 11-23 (n=137 high-confidence cycles)
 ======================================================================
 --- Within-well trajectory: Nabiye 11-23 ---
-  1st HC cycle -> 2nd HC cycle (156 wells):
-    qi: 36 up (23.1%) / 120 down (76.9%) of 156 wells
-    Di: 76 up (48.7%) / 80 down (51.3%) of 156 wells
-    b: 35 up (22.4%) / 33 down (21.2%), 88 flat of 156 wells
-    EUR: 47 up (30.1%) / 109 down (69.9%) of 156 wells
-  2nd HC cycle -> 3rd HC cycle (49 wells):
-    qi: 15 up (30.6%) / 34 down (69.4%) of 49 wells
-    Di: 24 up (49.0%) / 25 down (51.0%) of 49 wells
-    b: 12 up (24.5%) / 10 down (20.4%), 27 flat of 49 wells
-    EUR: 17 up (34.7%) / 32 down (65.3%) of 49 wells
-  3-point monotonic trend classification (49 wells with 3+ HC cycles):
-    qi: 2 monotonic-increasing, 26 monotonic-decreasing, 21 mixed/non-monotonic (of 49)
-    Di: 6 monotonic-increasing, 6 monotonic-decreasing, 37 mixed/non-monotonic (of 49)
-    b: 0 monotonic-increasing, 0 monotonic-decreasing, 49 mixed/non-monotonic (of 49)
-    EUR: 4 monotonic-increasing, 20 monotonic-decreasing, 25 mixed/non-monotonic (of 49)
+  1st HC cycle -> 2nd HC cycle (15 wells):
+    qi: 4 up (26.7%) / 11 down (73.3%) of 15 wells
+    Di: 4 up (26.7%) / 11 down (73.3%) of 15 wells
+    b: 6 up (40.0%) / 3 down (20.0%), 6 flat of 15 wells
+    EUR: 8 up (53.3%) / 7 down (46.7%) of 15 wells
+  2nd HC cycle -> 3rd HC cycle (2 wells):
+    qi: 2 up / 0 down of 2 wells (n too small for % to be meaningful)
+    Di: 1 up / 1 down of 2 wells (n too small for % to be meaningful)
+    b: 0 up / 1 down, 1 flat of 2 wells (n too small for % to be meaningful)
+    EUR: 2 up / 0 down of 2 wells (n too small for % to be meaningful)
+  3-point monotonic trend classification (2 wells with 3+ HC cycles):
+    qi: 0 monotonic-increasing, 0 monotonic-decreasing, 2 mixed/non-monotonic (of 2)
+    Di: 0 monotonic-increasing, 1 monotonic-decreasing, 1 mixed/non-monotonic (of 2)
+    b: 0 monotonic-increasing, 0 monotonic-decreasing, 2 mixed/non-monotonic (of 2)
+    EUR: 0 monotonic-increasing, 0 monotonic-decreasing, 2 mixed/non-monotonic (of 2)
 
 --- Cross-sectional: Nabiye 11-23 ---
-  1st-position: n=101, 3rd+-position: n=249
-    qi: median 1st=727.4, median 3rd+=311.3 (down from 1st to 3rd+)
-    Di: median 1st=0.318, median 3rd+=0.2567 (down from 1st to 3rd+)
-    b: median 1st=0, median 3rd+=1 (up from 1st to 3rd+)
-    EUR: median 1st=2627, median 3rd+=1481 (down from 1st to 3rd+)
+  1st-position: n=78, 3rd+-position: n=31
+    qi: median 1st=293.4, median 3rd+=883.6 (up from 1st to 3rd+)
+    Di: median 1st=0.1624, median 3rd+=0.2065 (up from 1st to 3rd+)
+    b: median 1st=0, median 3rd+=0 (flat from 1st to 3rd+)
+    EUR: median 1st=2650, median 3rd+=3317 (up from 1st to 3rd+)
 
 --- Agreement check: Nabiye 11-23 ---
-    qi: within-well majority=down (36up/120down), cross-sectional=down -> AGREE
-    Di: within-well majority=down (76up/80down), cross-sectional=down -> AGREE
-    b: within-well majority=up (35up/33down), cross-sectional=up -> AGREE
-    EUR: within-well majority=down (47up/109down), cross-sectional=down -> AGREE
+    qi: within-well majority=down (4up/11down), cross-sectional=up -> DIVERGE
+    Di: within-well majority=down (4up/11down), cross-sectional=up -> DIVERGE
+    b: within-well majority=up (6up/3down), cross-sectional=flat -> FLAT/INCONCLUSIVE
+    EUR: within-well majority=up (8up/7down), cross-sectional=up -> AGREE

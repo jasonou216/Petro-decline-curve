@@ -1,67 +1,79 @@
-=== 1. NPV distribution (all 1,921 high-confidence cycles) ===
-count    1.921000e+03
-mean     9.343106e+05
-std      1.553289e+06
-min     -1.915143e+05
-25%      8.381660e+04
-50%      4.429423e+05
-75%      1.152165e+06
-max      2.283622e+07
+=== 1. NPV distribution (all 1,499 high-confidence cycles) ===
+count    1.499000e+03
+mean     8.725210e+05
+std      1.565904e+06
+min     -6.243384e+05
+25%      1.979082e+05
+50%      4.563198e+05
+75%      9.241206e+05
+max      2.232057e+07
 
-Negative NPV: 335 cycles (17.4%)
-Non-negative NPV: 1586 cycles (82.6%)
-Sum of negative NPV: $-26,171,868
-Sum of positive NPV: $1,820,982,488
-Net total NPV: $1,794,810,620
+Negative NPV: 9 cycles (0.6%)
+Non-negative NPV: 1490 cycles (99.4%)
+Sum of negative NPV: $-2,437,354
+Sum of positive NPV: $1,310,346,301
+Net total NPV: $1,307,908,947
 
 === 2. Well-level rollup ===
-Total wells: 1175
-Wells with negative total NPV (all their HC cycles combined): 158 (13.4%)
+Total wells: 971
+Wells with negative total NPV (all their HC cycles combined): 8 (0.8%)
 
 Top 5 wells by total NPV:
                Battery             FromToID  n_cycles    total_NPV    total_EUR
-Mahihkan Battery 02-21 ABWI106121006604W400         1 2.283622e+07 59440.931341
-Mahihkan Battery 02-21 ABWI108041006604W402         2 1.840262e+07 48056.625010
-Mahihkan Battery 02-21 ABWI107121006604W402         1 1.575298e+07 41893.142020
-Mahihkan Battery 02-21 ABWI103130906604W400         2 1.485680e+07 38551.981222
-Mahihkan Battery 02-21 ABWI107140306604W400         2 1.445400e+07 38224.470450
+Mahihkan Battery 02-21 ABWI107121006604W402         1 2.232057e+07 68812.763546
+Mahihkan Battery 02-21 ABWI111051006604W400         1 2.130187e+07 65284.267407
+Mahihkan Battery 02-21 ABWI109051006604W400         2 2.039173e+07 70007.813355
+Mahihkan Battery 02-21 ABWI105121006604W400         2 2.037603e+07 74855.772221
+Mahihkan Battery 02-21 ABWI106121006604W400         1 1.954903e+07 61071.732410
 
 Bottom 5 wells by total NPV:
-               Battery             FromToID  n_cycles      total_NPV  total_EUR
-Mahihkan Battery 02-21 ABWI106070306604W400         2 -322021.655540 191.685252
-Mahihkan Battery 02-21 ABWI105062206504W400         2 -332428.431092 167.001577
-Mahihkan Battery 02-21 ABWI105121506504W400         2 -339328.976403 148.956886
-Mahihkan Battery 02-21 ABWI104152106504W400         2 -339841.516953 150.881948
-Mahihkan Battery 02-21 ABWI104122606504W400         2 -343020.823397 141.778465
+               Battery             FromToID  n_cycles      total_NPV   total_EUR
+Mahihkan Battery 02-21 ABWI104160906604W400         1 -157507.611531  240.617336
+Mahihkan Battery 02-21 ABWI100090906604W400         1 -169683.770875  340.199197
+Mahihkan Battery 02-21 ABWI100100906604W400         1 -194051.684358  317.853055
+Mahihkan Battery 02-21 ABWI102011506604W402         1 -604631.707320 2511.529070
+Mahihkan Battery 02-21 ABWI102041606604W400         1 -624338.355990  912.125358
 
 === 3. WTI x discount-rate sensitivity grid (full scale) ===
-Live WTI at run time: $96.24/bbl (as of 2026-10-06)
+Live WTI at run time: $86.72/bbl (as of 2026-12-01)
 price_scenario  wti_price_usd_per_bbl  wcs_price_usd_per_bbl  discount_rate_annual    total_NPV
-        low_50                  50.00                  33.00                  0.08 2.806206e+08
-        low_50                  50.00                  33.00                  0.10 2.737138e+08
-        low_50                  50.00                  33.00                  0.15 2.574382e+08
-        mid_70                  70.00                  53.00                  0.08 9.454412e+08
-        mid_70                  70.00                  53.00                  0.10 9.316277e+08
-        mid_70                  70.00                  53.00                  0.15 8.990764e+08
-       high_90                  90.00                  73.00                  0.08 1.610262e+09
-       high_90                  90.00                  73.00                  0.10 1.589542e+09
-       high_90                  90.00                  73.00                  0.15 1.540715e+09
-          live                  96.24                  79.24                  0.08 1.817686e+09
-          live                  96.24                  79.24                  0.10 1.794811e+09
-          live                  96.24                  79.24                  0.15 1.740906e+09
+        low_50                  50.00                  33.00                  0.08 3.665771e+08
+        low_50                  50.00                  33.00                  0.10 3.594271e+08
+        low_50                  50.00                  33.00                  0.15 3.427488e+08
+        mid_70                  70.00                  53.00                  0.08 8.904970e+08
+        mid_70                  70.00                  53.00                  0.10 8.760294e+08
+        mid_70                  70.00                  53.00                  0.15 8.422705e+08
+       high_90                  90.00                  73.00                  0.08 1.414417e+09
+       high_90                  90.00                  73.00                  0.10 1.392632e+09
+       high_90                  90.00                  73.00                  0.15 1.341792e+09
+          live                  86.72                  69.72                  0.08 1.328494e+09
+          live                  86.72                  69.72                  0.10 1.307909e+09
+          live                  86.72                  69.72                  0.15 1.259871e+09
 
 === 4. Cross-check: does negative NPV skew toward later, lower-EUR cycles? ===
-Negative-NPV cycles (n=335): median cycle_number=3, 58.8% at position 3rd+, median EUR=311.6 m3
-Non-negative-NPV cycles (n=1586): median cycle_number=2, 48.5% at position 3rd+, median EUR=2090.5 m3
+Negative-NPV cycles (n=9): median cycle_number=2, 22.2% at position 3rd+, median EUR=319.6 m3
+Non-negative-NPV cycles (n=1490): median cycle_number=2, 48.0% at position 3rd+, median EUR=1505.2 m3
 
 Position breakdown (share of each bucket that's negative NPV):
-  1st: 72 / 517 negative (13.9%)
-  2nd: 66 / 437 negative (15.1%)
-  3rd+: 197 / 967 negative (20.4%)
+  1st: 1 / 452 negative (0.2%)
+  2nd: 6 / 330 negative (1.8%)
+  3rd+: 2 / 717 negative (0.3%)
 
-=== 5. Steam cost per cycle sensitivity (everything else at base case) ===
-steam cost | total NPV | negative: all cycles | 1st | 2nd | 3rd+
-$  50,000 | $  2,082,960,620 |                 2.2% | 3.1% | 2.1% | 1.8%
-$ 100,000 | $  1,986,910,620 |                 5.6% | 5.4% | 4.6% | 6.1%
-$ 200,000 | $  1,794,810,620 |                17.4% | 13.9% | 15.1% | 20.4%
-$ 300,000 | $  1,602,710,620 |                26.3% | 22.8% | 22.2% | 30.0%
+=== 5. Gas price sensitivity (steam cost per m3 follows it; everything else at base case) ===
+gas USD/GJ | steam $/m3 | total NPV | negative: all cycles | 1st | 2nd | 3rd+
+      1.00 |       4.80 | $  1,365,815,627 |                 0.5% | 0.0% | 1.8% | 0.3%
+      2.00 |       7.60 | $  1,307,908,947 |                 0.6% | 0.2% | 1.8% | 0.3%
+      3.00 |      10.40 | $  1,250,002,268 |                 0.7% | 0.4% | 1.8% | 0.3%
+      4.00 |      13.20 | $  1,192,095,588 |                 0.7% | 0.4% | 1.8% | 0.3%
+      6.00 |      18.80 | $  1,076,282,229 |                 1.3% | 1.5% | 2.4% | 0.6%
+
+=== 6. Steam behind the high-confidence cycles ===
+petrinex: 207 cycles, median steam 22,978 m3, median steam cost $174,637, median cycle SOR 6.83
+st53_sor_allocation: 1292 cycles, median steam 5,754 m3, median steam cost $43,730, median cycle SOR 4.37
+
+Median cycle SOR by high-confidence cycle position (Petrinex-matched steam only):
+               median  count
+hc_sequence                 
+1            6.695115    173
+2            8.299249     29
+3            6.271544      5
