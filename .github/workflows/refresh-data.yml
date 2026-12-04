@@ -4,8 +4,9 @@
 #                   last 3, which operators amend), fetches the latest AER ST53,
 #                   re-runs cycles -> fits -> steam -> economics at the day's WTI,
 #                   regenerates bi_exports/ and site/data/.
-#   weekly (Mon):   rebuilds site/data/ only, so the "Use latest WTI" button and
-#                   status bar stay current between monthly runs.
+#   weekdays:       rebuilds site/data/ only, so the home page WTI ticker, the
+#                   "Use latest WTI" button and the status bar pick up each new
+#                   EIA price. Skips the commit when only the build date changed.
 #
 # Every run that changes something commits it to main. Cloudflare Pages is
 # connected to this repo (build command: none, output directory: site), so the
@@ -17,7 +18,7 @@ name: Refresh data
 on:
   schedule:
     - cron: "0 12 20 * *"  # monthly full refresh
-    - cron: "0 12 * * 1"   # weekly WTI-only rebuild
+    - cron: "0 14 * * 1-5" # weekday WTI-only rebuild
   workflow_dispatch:
     inputs:
       mode:
@@ -92,8 +93,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A site/data notebooks/output data/processed bi_exports
-          if git diff --cached --quiet; then
-            echo "Nothing changed."
+          # Ignore a diff that is only the "built" date in meta.json
+          if ! git diff --cached -U0 | grep -E '^[+-][^+-]' | grep -vq '"built"'; then
+            echo "Nothing changed beyond the build date."
             exit 0
           fi
           git commit -m "Data refresh ($MODE): $(date -u +%Y-%m-%d)"

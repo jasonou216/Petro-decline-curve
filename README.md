@@ -8,7 +8,7 @@ Per-cycle decline, steam and economics analytics for two Cold Lake cyclic steam 
 ## Preview
 
 ![Figure 1: Home](screenshots/home.png)
-*Home: the current release at a glance (data vintages, price basis, next refresh), a well lookup, a worked example of one real steam cycle with numbered callouts, and this release's headline findings, all read from the latest build.*
+*Home: a ticker of the latest WTI close (green up, red down, against the prior EIA close) and each battery's latest month against the one before, a well lookup, the current release sheet, a worked example of one real steam cycle with numbered callouts, and this release's headline findings, all read from the latest build.*
 
 ![Figure 2: Asset overview](screenshots/asset_overview.png)
 *Asset overview: headline KPIs, monthly oil and steam by battery, each battery's steam-oil ratio against the ST53 scheme ratio, and median peak rate and recovery by cycle position.*
@@ -114,7 +114,7 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 - [`notebooks/detect_cycles_full.py`](notebooks/detect_cycles_full.py): full-scale cycle detection (feeds `decline.py`)
 - [`notebooks/steam_attribution_full.py`](notebooks/steam_attribution_full.py): steam per cycle (Petrinex or ST53 allocation) and the battery-vs-scheme SOR check
 - [`scripts/run_pipeline.sh`](scripts/run_pipeline.sh): the whole refresh, end to end; [`scripts/build_site.py`](scripts/build_site.py) exports `site/data/`
-- [`.github/workflows/refresh-data.yml`](.github/workflows/refresh-data.yml): monthly full refresh and weekly WTI update, committed back to `main`
+- [`.github/workflows/refresh-data.yml`](.github/workflows/refresh-data.yml): monthly full refresh and a weekday WTI update, committed back to `main`
 - [`notebooks/sensitivity_checks.py`](notebooks/sensitivity_checks.py): reruns detection under other settings, splits the main finding by well group
 - [`notebooks/validate_against_filings.py`](notebooks/validate_against_filings.py): Petrinex volumes vs. Imperial's AER-reported rates
 - `data/processed/`, `notebooks/output/`: pipeline outputs, committed so a refresh doesn't have to re-pull every month
@@ -126,7 +126,7 @@ Pipeline diagram (data sources through to the web app and the Power BI export) i
 
 ## Automatic refresh
 
-A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare Pages redeploys the site from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
+A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare Pages redeploys the site from that commit. A lighter run every weekday refreshes only the WTI price history behind the home page ticker and the "Use latest WTI" button, and commits only if EIA has published a new price. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
 
 ## Power BI companion report
 

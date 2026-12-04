@@ -63,15 +63,17 @@ def run_assumptions() -> dict:
 
 
 def latest_price(fallback: dict) -> dict:
-    """Today's WTI from EIA if EIA_API_KEY is set (e.g. as a GitHub Actions secret), else the run's price."""
+    """Today's WTI (with the last 20 daily prices) from EIA if EIA_API_KEY is set, else the run's price."""
     if not os.environ.get("EIA_API_KEY"):
         return {**fallback, "source": "economics run (no EIA key at build time)"}
     try:
-        live = economics.fetch_wti_price()
+        history = economics.fetch_wti_history(days=20)
     except Exception as exc:  # noqa: BLE001 - any failure falls back, the site must still build
         print(f"WARNING: EIA fetch failed ({exc}), using the run's price")
         return {**fallback, "source": "economics run (EIA fetch failed at build time)"}
-    return {"value": live.value, "as_of": live.last_updated, "source": "EIA, fetched at build time"}
+    as_of, value = history[-1]
+    # history feeds the home page ticker (daily change); oldest first
+    return {"value": value, "as_of": as_of, "source": "EIA, fetched at build time", "history": [[d, v] for d, v in history]}
 
 
 def battery_stats(well_list: pd.DataFrame, econ: pd.DataFrame, steam_cycles: pd.DataFrame) -> dict:

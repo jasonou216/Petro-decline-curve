@@ -582,16 +582,16 @@ function renderHome() {
   const t = m.totals;
   const [b0, b1] = m.batteries;
   const sheet = [
-    ["Production data", `Petrinex, ${fmtMonth(b0.data_start)} – ${fmtMonth(m.data_end)}`],
-    ["Steam scheme data", `AER ST53, through ${fmtMonth(m.st53_through)}`],
-    ["Price basis", `WTI $${m.headline_wti.value}/bbl, EIA ${m.headline_wti.as_of}`],
-    ["Wells analyzed", `${fmtInt(t.wells)} in ${m.batteries.length} batteries`],
-    ["Cycles fitted", `${fmtInt(t.fitted_cycles)}; ${fmtInt(t.hc_cycles)} high confidence`],
+    ["Petrinex", `${fmtMonth(b0.data_start)} – ${fmtMonth(m.data_end)}`],
+    ["AER ST53", `to ${fmtMonth(m.st53_through)}`],
+    ["WTI basis", `$${m.headline_wti.value} (${m.headline_wti.as_of})`],
+    ["Wells analyzed", fmtInt(t.wells)],
+    ["Cycles fitted", fmtInt(t.fitted_cycles)],
+    ["High confidence", fmtInt(t.hc_cycles)],
     ["Built", m.built],
     ["Next refresh", nextRefresh(m.built)],
   ];
-  $("home-sheet").replaceChildren(el(`<div class="ds-title">Current release</div>`),
-    ...sheet.flatMap(([k, v]) => [el(`<dt>${esc(k)}</dt>`), el(`<dd>${esc(v)}</dd>`)]));
+  $("home-sheet").replaceChildren(...sheet.flatMap(([k, v]) => [el(`<dt>${esc(k)}</dt>`), el(`<dd>${esc(v)}</dd>`)]));
 
   const f2 = m.first_to_second_all;
   $("home-release").textContent = `Petrinex through ${fmtMonth(m.data_end)}`;
@@ -612,7 +612,58 @@ function renderHome() {
   ];
   $("home-sources").replaceChildren(...sources.map((r) => el(`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td></tr>`)));
 
+  renderTicker();
   renderHomeFigure();
+}
+
+// Ticker: latest WTI against the prior EIA close, then each battery's latest month against the month before.
+function tickerItem(sym, value, prev, { unit = "", digits = 2, note = "" } = {}) {
+  const fmt = (v) => v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  let change = `<span class="tk-c flat">no change</span>`;
+  if (prev != null && prev !== 0) {
+    const d = value - prev, pct = (100 * d) / Math.abs(prev);
+    const dir = Math.abs(pct) < 0.005 ? "flat" : d > 0 ? "up" : "down";
+    const arrow = dir === "up" ? "\u25B2" : dir === "down" ? "\u25BC" : "\u25A0";
+    const sign = pct >= 0 ? "+" : "\u2212";
+    change = `<span class="tk-c ${dir}">${arrow} ${fmt(Math.abs(d))} (${sign}${Math.abs(pct).toFixed(2)}%)</span>`;
+  }
+  return `<span class="tk"><span class="tk-sym">${esc(sym)}</span><span class="tk-v">${esc(unit)}${fmt(value)}</span>${change}${note ? `<span class="tk-n">${esc(note)}</span>` : ""}</span>`;
+}
+
+function renderTicker() {
+  const m = state.meta;
+  const items = [];
+  const hist = m.latest_wti.history || [];
+  const [prevDay, lastDay] = hist.length >= 2 ? hist.slice(-2) : [null, [m.latest_wti.as_of, m.latest_wti.value]];
+  const day = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const diff = m.assumptions.wcs_differential.value;
+  items.push(tickerItem("WTI", lastDay[1], prevDay?.[1], { unit: "$", note: `EIA ${day(lastDay[0])}` }));
+  items.push(tickerItem("WCS est.", lastDay[1] - diff, prevDay ? prevDay[1] - diff : null, { unit: "$", note: `WTI less $${diff}` }));
+  if (hist.length >= 6) {
+    const ref = hist[hist.length - 6];
+    items.push(tickerItem("WTI 5-day", lastDay[1], ref[1], { unit: "$", note: `vs ${day(ref[0])}` }));
+  }
+  const days = (r) => { const [y, mo] = r.m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
+  state.batteries.forEach((b) => {
+    const rows = b.monthly.filter((r) => r.oil > 0);
+    const [p, c] = rows.slice(-2);
+    if (!p || !c) return;
+    const name = shortName(b.battery).toUpperCase();
+    const when = fmtMonth(c.m);
+    items.push(tickerItem(`${name} OIL`, c.oil / days(c), p.oil / days(p), { digits: 0, note: `m\u00B3/d, ${when}` }));
+    if (c.steam || p.steam) items.push(tickerItem(`${name} STEAM`, c.steam / days(c), p.steam / days(p), { digits: 0, note: `m\u00B3/d, ${when}` }));
+    items.push(tickerItem(`${name} WELLS`, c.wells, p.wells, { digits: 0, note: `producing, ${when}` }));
+  });
+  const sor = state.batteries[0].monthly.filter((r) => r.schemeSor != null);
+  if (sor.length >= 2) {
+    const [p, c] = sor.slice(-2);
+    items.push(tickerItem("ST53 SOR", c.schemeSor, p.schemeSor, { note: `Cold Lake scheme, ${fmtMonth(c.m)}` }));
+  }
+  const track = $("ticker-track");
+  const run = items.join("");
+  track.innerHTML = `<div class="ticker-run">${run}</div><div class="ticker-run" aria-hidden="true">${run}</div>`;
+  const width = track.firstElementChild.scrollWidth;
+  track.style.setProperty("--ticker-duration", `${Math.max(30, Math.round(width / 45))}s`);
 }
 
 function renderHomeFigure() {

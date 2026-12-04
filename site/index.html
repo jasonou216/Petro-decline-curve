@@ -39,59 +39,90 @@
   <main class="workspace" id="workspace">
     <!-- ============ Home ============ -->
     <section class="view home" id="view-home" hidden>
-      <div class="title-block panel">
-        <div class="tb-main">
-          <p class="tb-ref">Cold Lake CSS · Imperial Oil · Scheme 8558</p>
-          <h1>SteamCycle</h1>
-          <p class="tb-lede">Cycle-by-cycle decline, steam and economics for the Mahihkan and Nabiye batteries, rebuilt each month from public Alberta data.</p>
-          <form class="lookup" id="home-lookup" autocomplete="off">
-            <label for="home-uwi">Look up a well</label>
-            <div class="lookup-row">
-              <input id="home-uwi" list="home-uwi-list" placeholder="UWI, e.g. ABWI106041006604W400" spellcheck="false">
-              <datalist id="home-uwi-list"></datalist>
-              <button type="submit">Open</button>
+      <div class="ticker" id="home-ticker" aria-label="Market and field indicators">
+        <div class="ticker-label" title="Latest EIA close and latest Petrinex month">LATEST</div>
+        <div class="ticker-window"><div class="ticker-track" id="ticker-track"></div></div>
+      </div>
+
+      <div class="home-layout">
+        <div class="home-main">
+          <div class="hero panel">
+            <div class="hero-mark" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><rect width="16" height="16" rx="1.5" fill="currentColor"/><path d="M2 4 L5 4 L5 12 L8 7 L11 10 L14 3" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>
             </div>
-            <p class="lookup-msg" id="home-lookup-msg" role="status"></p>
-          </form>
+            <h1 class="wordmark">SteamCycle</h1>
+            <p class="hero-ref">Cold Lake CSS · Imperial Oil · Scheme 8558</p>
+            <p class="hero-lede">Cycle-by-cycle decline, steam and economics for the Mahihkan and Nabiye batteries, rebuilt each month from public Alberta data.</p>
+            <form class="lookup" id="home-lookup" autocomplete="off">
+              <label for="home-uwi" class="sr-only">Look up a well by UWI</label>
+              <div class="lookup-row">
+                <input id="home-uwi" list="home-uwi-list" placeholder="Look up a well by UWI, e.g. ABWI106041006604W400" spellcheck="false">
+                <datalist id="home-uwi-list"></datalist>
+                <button type="submit">Open</button>
+              </div>
+              <p class="lookup-msg" id="home-lookup-msg" role="status"></p>
+            </form>
+            <nav class="hero-links" aria-label="Start here">
+              <a href="#/overview">Asset overview</a><a href="#/well">Well analysis</a><a href="#/cycles">Cycle register</a><a href="#/screen">Re-steam screening</a>
+            </nav>
+          </div>
+
+          <figure class="panel fig">
+            <header><h2>Fig. 1 &nbsp;Anatomy of a steam cycle</h2><span class="unit" id="home-fig-well"></span></header>
+            <div class="chart fig-chart" id="home-fig"></div>
+            <figcaption>
+              <ol class="callouts" id="home-callouts"></ol>
+              <p id="home-fig-note"></p>
+            </figcaption>
+          </figure>
+
+          <div class="grid home-cols">
+            <section class="panel">
+              <header><h2>Contents</h2></header>
+              <ol class="toc">
+                <li><a href="#/overview"><span class="toc-n">01</span><span class="toc-t">Asset overview</span><span class="toc-d">Battery oil, steam and steam-oil ratio against the ST53 scheme; median peak rate and recovery by cycle position.</span></a></li>
+                <li><a href="#/well"><span class="toc-n">02</span><span class="toc-t">Well analysis</span><span class="toc-d">One well at a time: production, steam and uptime tracks, fitted cycles, and live repricing of every cycle.</span></a></li>
+                <li><a href="#/cycles"><span class="toc-n">03</span><span class="toc-t">Cycle register</span><span class="toc-d">Every fitted cycle in one sortable table, filterable by battery, cycle basis and confidence. CSV export.</span></a></li>
+                <li><a href="#/screen"><span class="toc-n">04</span><span class="toc-t">Re-steam screening</span><span class="toc-d">Steamed wells whose latest cycle lost money or needed much more steam per m³ of oil than the one before.</span></a></li>
+                <li><a href="#/method"><span class="toc-n">05</span><span class="toc-t">Methodology</span><span class="toc-d">Pipeline, limits, glossary and sources.</span></a></li>
+              </ol>
+            </section>
+            <section class="panel">
+              <header><h2>This release</h2><span class="unit" id="home-release"></span></header>
+              <ul class="findings" id="home-findings"></ul>
+              <p class="foot">Modelled at the assumptions in the status bar. Not an asset valuation; no royalties, carbon pricing or diluent.</p>
+            </section>
+          </div>
+
+          <section class="panel">
+            <header><h2>Sources and refresh</h2></header>
+            <table class="sources">
+              <thead><tr><th>Source</th><th>What it supplies</th><th>Through</th></tr></thead>
+              <tbody id="home-sources"></tbody>
+            </table>
+            <p class="foot">Rebuilt automatically on the 20th of each month (new Petrinex months, latest ST53, same-day WTI), with the WTI price checked every weekday. Petrinex data is Government of Alberta Crown copyright, used non-commercially.</p>
+          </section>
         </div>
-        <dl class="datasheet" id="home-sheet" aria-label="Current release"></dl>
+
+        <aside class="home-side">
+          <section class="panel">
+            <header><h2>Current release</h2></header>
+            <dl class="datasheet" id="home-sheet"></dl>
+          </section>
+          <section class="panel contact">
+            <header><h2>Contact</h2></header>
+            <div class="contact-body">
+              <p class="contact-name">Jason Ou</p>
+              <p class="contact-role">Built SteamCycle end to end: data pipeline, analysis, web app and Power BI report.</p>
+              <ul class="contact-links">
+                <li><span class="cl-k">LinkedIn</span><a href="https://www.linkedin.com/in/jo-jason-ou/" rel="noopener" target="_blank">linkedin.com/in/jo-jason-ou</a></li>
+                <li><span class="cl-k">Email</span><a href="mailto:jasonou216@gmail.com">jasonou216@gmail.com</a></li>
+                <li><span class="cl-k">Code</span><a href="https://github.com/jasonou216/Petro-decline-curve" rel="noopener" target="_blank">github.com/jasonou216</a></li>
+              </ul>
+            </div>
+          </section>
+        </aside>
       </div>
-
-      <figure class="panel fig">
-        <header><h2>Fig. 1 &nbsp;Anatomy of a steam cycle</h2><span class="unit" id="home-fig-well"></span></header>
-        <div class="chart fig-chart" id="home-fig"></div>
-        <figcaption>
-          <ol class="callouts" id="home-callouts"></ol>
-          <p id="home-fig-note"></p>
-        </figcaption>
-      </figure>
-
-      <div class="grid home-cols">
-        <section class="panel">
-          <header><h2>Contents</h2></header>
-          <ol class="toc">
-            <li><a href="#/overview"><span class="toc-n">01</span><span class="toc-t">Asset overview</span><span class="toc-d">Battery oil, steam and steam-oil ratio against the ST53 scheme; median peak rate and recovery by cycle position.</span></a></li>
-            <li><a href="#/well"><span class="toc-n">02</span><span class="toc-t">Well analysis</span><span class="toc-d">One well at a time: production, steam and uptime tracks, fitted cycles, and live repricing of every cycle.</span></a></li>
-            <li><a href="#/cycles"><span class="toc-n">03</span><span class="toc-t">Cycle register</span><span class="toc-d">Every fitted cycle in one sortable table, filterable by battery, cycle basis and confidence. CSV export.</span></a></li>
-            <li><a href="#/screen"><span class="toc-n">04</span><span class="toc-t">Re-steam screening</span><span class="toc-d">Steamed wells whose latest cycle lost money or needed much more steam per m³ of oil than the one before.</span></a></li>
-            <li><a href="#/method"><span class="toc-n">05</span><span class="toc-t">Methodology</span><span class="toc-d">Pipeline, limits, glossary and sources.</span></a></li>
-          </ol>
-        </section>
-        <section class="panel">
-          <header><h2>This release</h2><span class="unit" id="home-release"></span></header>
-          <ul class="findings" id="home-findings"></ul>
-          <p class="foot">Modelled at the assumptions in the status bar. Not an asset valuation; no royalties, carbon pricing or diluent.</p>
-        </section>
-      </div>
-
-      <section class="panel">
-        <header><h2>Sources and refresh</h2></header>
-        <table class="sources">
-          <thead><tr><th>Source</th><th>What it supplies</th><th>Through</th></tr></thead>
-          <tbody id="home-sources"></tbody>
-        </table>
-        <p class="foot">Rebuilt automatically on the 20th of each month (new Petrinex months, latest ST53, same-day WTI), with a WTI-only update every Monday. Petrinex data is Government of Alberta Crown copyright, used non-commercially. <a href="https://github.com/jasonou216/Petro-decline-curve">Source code</a>.</p>
-      </section>
     </section>
 
     <!-- ============ Asset overview ============ -->

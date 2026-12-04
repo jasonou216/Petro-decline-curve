@@ -120,6 +120,38 @@ class EiaApiKeyMissing(RuntimeError):
     """Raised when EIA_API_KEY isn't set — message tells the user how to fix it."""
 
 
+def fetch_wti_history(days: int = 20, api_key: str | None = None, timeout: int = 30) -> list[tuple[str, float]]:
+    """The last `days` daily Cushing WTI spot prices from the EIA API, oldest first.
+
+    Raises the same errors as `fetch_wti_price`.
+    """
+    key = api_key or os.environ.get("EIA_API_KEY")
+    if not key:
+        raise EiaApiKeyMissing(
+            "EIA_API_KEY is not set. Sign up for a free key at "
+            "https://www.eia.gov/opendata/register.php, then set it as an "
+            "environment variable (EIA_API_KEY) before running this."
+        )
+    params = {
+        "api_key": key,
+        "frequency": "daily",
+        "data[0]": "value",
+        "facets[series][]": EIA_WTI_SERIES,
+        "sort[0][column]": "period",
+        "sort[0][direction]": "desc",
+        "length": days,
+    }
+    response = requests.get(EIA_API_URL, params=params, timeout=timeout)
+    response.raise_for_status()
+    records = response.json().get("response", {}).get("data", [])
+    if not records:
+        raise ValueError(
+            f"EIA API returned no data for series '{EIA_WTI_SERIES}' — the series ID may be wrong "
+            "or the API response shape changed. Check https://www.eia.gov/opendata/browser/petroleum/pri/spt."
+        )
+    return [(str(r["period"]), float(r["value"])) for r in reversed(records) if r.get("value") is not None]
+
+
 def fetch_wti_price(api_key: str | None = None, timeout: int = 30) -> Assumption:
     """Fetch the latest daily Cushing WTI spot price from the EIA API.
 

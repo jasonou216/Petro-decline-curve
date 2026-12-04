@@ -73,7 +73,7 @@ flowchart TB
     EIA -.->|latest price,<br/>what-if panel| BuildSite
 ```
 
-The whole chain runs from `scripts/run_pipeline.sh`. `.github/workflows/refresh-data.yml` runs it monthly (and only `build_site.py` weekly, for the latest WTI), tests the result, and commits it; Cloudflare Pages redeploys the site from that commit.
+The whole chain runs from `scripts/run_pipeline.sh`. `.github/workflows/refresh-data.yml` runs it monthly (and only `build_site.py` every weekday, for the latest WTI), tests the result, and commits it; Cloudflare Pages redeploys the site from that commit.
 
 The web app never runs Python. `build_site.py` packs the pipeline's outputs into JSON (one file per battery, plus `meta.json` with the assumptions the NPVs were run at and the latest WTI), and `site/econ.js` re-implements `economics.cycle_cash_flows` so the what-if sliders can reprice in the browser; `site/econ.test.mjs` fails if the two disagree. `bi_export.py` only ever reads already-computed CSVs, it has no API or pricing dependency of its own.
 
