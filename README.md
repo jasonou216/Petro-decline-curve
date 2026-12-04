@@ -2,7 +2,7 @@
 
 Per-cycle Arps decline curve analysis and steam-based project economics for two Cold Lake CSS batteries, built on public Alberta data: Petrinex monthly volumes (oil, hours on, steam injected per well) and the AER's ST53 in-situ scheme report. The data refreshes itself every month.
 
-- **Web app** (static, no server): [cold-lake-css-analytics.pages.dev](https://cold-lake-css-analytics.pages.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports
+- **Web app** (static, no server): [petro-decline-curve.mail-track-relay.workers.dev](https://petro-decline-curve.mail-track-relay.workers.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports
 - **Streamlit dashboard**: [cold-lake-petro-decline.streamlit.app](https://cold-lake-petro-decline.streamlit.app/)
 - **Power BI report**: [petro-decline-curve.pbix](https://github.com/jasonou216/Petro-decline-curve/blob/main/powerbi/petro-decline-curve.pbix)
 
@@ -94,7 +94,7 @@ Imperial Oil, Cold Lake Operations, Directive 054 Annual Submission to the AER (
 
 ## Files
 
-- [`site/`](site/): the static web app (plain HTML/JS, Plotly), hosted on Cloudflare Pages; `site/econ.js` re-implements the NPV model and `site/econ.test.mjs` checks it against the Python output to the cent
+- [`site/`](site/): the static web app (plain HTML/JS, Plotly), hosted on Cloudflare Workers (static assets); `site/econ.js` re-implements the NPV model and `site/econ.test.mjs` checks it against the Python output to the cent
 - [`app.py`](app.py): Streamlit dashboard (7 panels, 2 tabs)
 - [`src/petro_decline/data.py`](src/petro_decline/data.py): Petrinex pull (oil, Hours, steam injection), filtering, injector ID
 - [`src/petro_decline/steam.py`](src/petro_decline/steam.py): steam episodes, schedules, ST53 reader
@@ -122,7 +122,7 @@ Pipeline diagram (data sources through to both the dashboard and the Power BI ex
 
 ## Automatic refresh
 
-A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare Pages and Streamlit both redeploy from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
+A GitHub Action runs on the 20th of every month: it pulls any newly published Petrinex months (re-pulling the last three, which operators amend), fetches the latest ST53, reruns detection, fits, steam attribution and economics at that day's WTI, runs the Python and JavaScript tests, and commits the new outputs. Cloudflare and Streamlit both redeploy from that commit. A lighter weekly run refreshes only the latest WTI quote shown next to the "Use latest WTI" button. To run it locally: `bash scripts/run_pipeline.sh` (or `--skip-pull` to reuse the data already downloaded).
 
 ## Power BI companion report
 
