@@ -264,3 +264,80 @@ input[type="search"]:focus, select:focus, button:focus-visible, a:focus-visible 
   .browser { position: static; height: 420px; }
   .statusbar #st-st53, .statusbar #st-build { display: none; }
 }
+
+/* ---------- home: a report title page, not a landing hero ---------- */
+.home { max-width: 1240px; }
+.title-block { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
+.tb-main { padding: 18px 22px 16px; border-right: 1px solid var(--line); }
+.tb-ref { margin: 0 0 6px; font: 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.title-block h1 {
+  margin: 0; font: 400 34px/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.005em;
+  padding-bottom: 10px; border-bottom: 3px double var(--line);
+}
+.tb-lede { margin: 10px 0 14px; font-size: 14px; color: var(--ink-2); max-width: 62ch; }
+.lookup label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin-bottom: 4px; }
+.lookup-row { display: flex; max-width: 460px; }
+.lookup-row input {
+  flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-right: 0; border-radius: 2px 0 0 2px;
+  background: var(--surface); font-family: var(--mono); font-size: 12px;
+}
+.lookup-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.lookup-row button {
+  padding: 5px 14px; border: 1px solid var(--accent); border-radius: 0 2px 2px 0; background: var(--accent); color: #fff; cursor: pointer;
+}
+.lookup-row button:hover { filter: brightness(1.08); }
+.lookup-msg { margin: 4px 0 0; min-height: 1.3em; font-size: 12px; color: var(--crit-text); }
+
+.datasheet { margin: 0; padding: 14px 18px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; background: var(--surface-2); }
+.ds-title {
+  grid-column: 1 / -1; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+  padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--ink);
+}
+.datasheet dt, .datasheet dd { padding: 6px 0; border-bottom: 1px dotted var(--line); margin: 0; }
+.datasheet dt { color: var(--ink-2); font-size: 12px; padding-right: 14px; white-space: nowrap; }
+.datasheet dd { font: 12px/1.45 var(--mono); text-align: right; }
+
+.fig { margin: 0; }
+.fig-chart { height: 330px; }
+.fig figcaption { padding: 4px 14px 12px; border-top: 1px solid var(--line-2); }
+.callouts { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 18px; }
+.callouts li { font-size: 12px; color: var(--ink-2); padding-left: 26px; position: relative; }
+.callouts b { color: var(--ink); font-weight: 600; }
+.co-n {
+  position: absolute; left: 0; top: 1px; width: 17px; height: 17px; border: 1px solid var(--ink); background: var(--surface);
+  font: 600 10.5px/15px var(--mono); text-align: center; color: var(--ink);
+}
+#home-fig-note { margin: 4px 0 0; font-size: 12px; font-style: italic; color: var(--ink-2); }
+
+.home-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.toc { list-style: none; margin: 0; padding: 0; }
+.toc li + li { border-top: 1px solid var(--line-2); }
+.toc a {
+  display: grid; grid-template-columns: 34px 150px minmax(0, 1fr) 14px; align-items: baseline; gap: 8px;
+  padding: 9px 12px; text-decoration: none; color: var(--ink-2);
+}
+.toc a::after { content: "›"; color: var(--ink-3); }
+.toc a:hover { background: var(--surface-2); }
+.toc a:hover::after { color: var(--accent); }
+.toc-n { font: 12px var(--mono); color: var(--accent); }
+.toc-t { color: var(--ink); font-weight: 600; }
+.toc-d { font-size: 12px; }
+
+.findings { margin: 0; padding: 10px 14px 4px 30px; }
+.findings li { margin-bottom: 8px; color: var(--ink-2); font-size: 12.5px; }
+.findings li::marker { content: "▪  "; color: var(--accent); }
+.findings b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.sources { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sources th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.sources td { padding: 6px 12px; border-bottom: 1px solid var(--line-2); }
+.sources td:first-child { font-weight: 600; white-space: nowrap; }
+.sources .num { font-family: var(--mono); font-size: 12px; white-space: nowrap; text-align: right; }
+.sources th:last-child { text-align: right; }
+
+@media (max-width: 860px) {
+  .title-block, .home-cols { grid-template-columns: 1fr; }
+  .tb-main { border-right: 0; border-bottom: 1px solid var(--line); }
+  .toc a { grid-template-columns: 30px minmax(0, 1fr) 14px; }
+  .toc-d { grid-column: 2 / 3; }
+}

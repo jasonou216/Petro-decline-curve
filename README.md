@@ -2,24 +2,27 @@
 
 Per-cycle decline, steam and economics analytics for two Cold Lake cyclic steam stimulation (CSS) batteries, built on public Alberta data: Petrinex monthly volumes (oil, hours on, steam injected per well), the AER's ST53 in-situ scheme report, and the EIA's WTI price. The data refreshes itself every month.
 
-- **Web app**: [steamcycle.pages.dev](https://steamcycle.pages.dev/): asset overview, well analysis, cycle register, re-steam screening, CSV exports. Static (no server), so it reprices every cycle in the browser.
+- **Web app**: [steamcycle.pages.dev](https://steamcycle.pages.dev/): home page, asset overview, well analysis, cycle register, re-steam screening, CSV exports. Static (no server), so it reprices every cycle in the browser.
 - **Power BI report**: [petro-decline-curve.pbix](https://github.com/jasonou216/Petro-decline-curve/blob/main/powerbi/petro-decline-curve.pbix)
 
 ## Preview
 
-![Figure 1: Asset overview](screenshots/asset_overview.png)
+![Figure 1: Home](screenshots/home.png)
+*Home: the current release at a glance (data vintages, price basis, next refresh), a well lookup, a worked example of one real steam cycle with numbered callouts, and this release's headline findings, all read from the latest build.*
+
+![Figure 2: Asset overview](screenshots/asset_overview.png)
 *Asset overview: headline KPIs, monthly oil and steam by battery, each battery's steam-oil ratio against the ST53 scheme ratio, and median peak rate and recovery by cycle position.*
 
-![Figure 2: Well production and steam](screenshots/well_production_steam.png)
+![Figure 3: Well production and steam](screenshots/well_production_steam.png)
 *Well analysis: monthly oil with the fitted Arps curve per cycle (green = high confidence, amber = low), the well's own Petrinex steam injections, and uptime from Petrinex hours (grey bands = plant outage or downtime months).*
 
-![Figure 3: Cycle economics](screenshots/well_economics.png)
+![Figure 4: Cycle economics](screenshots/well_economics.png)
 *Cycle economics: WTI, discount-rate, gas-price and opex sliders reprice every cycle live. Each cycle shows its steam, steam-to-peak lead, cycle steam-oil ratio (SOR), EUR, steam cost, NPV, IRR and payback, then compares the well with the battery median at each cycle position.*
 
-![Figure 4: Cycle register](screenshots/cycle_register.png)
+![Figure 5: Cycle register](screenshots/cycle_register.png)
 *Cycle register: every fitted cycle in one sortable, filterable table (battery, steam-anchored or peak-detected, confidence), exportable to CSV.*
 
-![Figure 5: Re-steam screening](screenshots/resteam_screening.png)
+![Figure 6: Re-steam screening](screenshots/resteam_screening.png)
 *Re-steam screening: steamed wells flagged on their latest priced cycle: red if it didn't pay back its steam, amber if it needed 25%+ more steam per m3 of oil than the cycle before.*
 
 ## Why this isn't a standard decline curve project

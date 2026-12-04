@@ -7,7 +7,7 @@ const state = {
   meta: null,
   batteries: [],
   wells: new Map(), // id -> { well, b }
-  view: "overview",
+  view: "home",
   ov: { battery: "all" },
   wl: { battery: 0, query: "", sort: "npv", steamed: false, multi: false, id: null, tab: "production" },
   cy: { battery: "all", basis: "", conf: "hc", sort: { key: "npv", dir: -1 }, page: 0 },
@@ -558,14 +558,142 @@ function exportScreen() {
 }
 
 // ======================================================================
+// Home
+// ======================================================================
+const HOME_WELL = "ABWI106041006604W400"; // three clean steam cycles; any steamed well works
+
+function nextRefresh(built) {
+  const [y, m, d] = built.split("-").map(Number);
+  const next = new Date(Date.UTC(y, d < 20 ? m - 1 : m, 20));
+  return next.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+// A cycle worth explaining: own Petrinex steam, a trusted fit, and a next steam job to point at.
+function figureCycle(well) {
+  const fits = well.fits;
+  const candidates = fits.filter((f, i) => f.src === "own" && f.model && !f.low && f.sched?.length && fits[i + 1]?.src === "own");
+  if (!candidates.length) return null;
+  const f = candidates.reduce((a, b) => (b.months > a.months ? b : a));
+  return { f, next: fits[fits.indexOf(f) + 1] };
+}
+
+function renderHome() {
+  const m = state.meta;
+  const t = m.totals;
+  const [b0, b1] = m.batteries;
+  const sheet = [
+    ["Production data", `Petrinex, ${fmtMonth(b0.data_start)} – ${fmtMonth(m.data_end)}`],
+    ["Steam scheme data", `AER ST53, through ${fmtMonth(m.st53_through)}`],
+    ["Price basis", `WTI $${m.headline_wti.value}/bbl, EIA ${m.headline_wti.as_of}`],
+    ["Wells analyzed", `${fmtInt(t.wells)} in ${m.batteries.length} batteries`],
+    ["Cycles fitted", `${fmtInt(t.fitted_cycles)}; ${fmtInt(t.hc_cycles)} high confidence`],
+    ["Built", m.built],
+    ["Next refresh", nextRefresh(m.built)],
+  ];
+  $("home-sheet").replaceChildren(el(`<div class="ds-title">Current release</div>`),
+    ...sheet.flatMap(([k, v]) => [el(`<dt>${esc(k)}</dt>`), el(`<dd>${esc(v)}</dd>`)]));
+
+  const f2 = m.first_to_second_all;
+  $("home-release").textContent = `Petrinex through ${fmtMonth(m.data_end)}`;
+  const findings = [
+    `Peak rate fell from a well's 1st to its 2nd high-confidence cycle in <b>${fmtPct(f2.qi_down_pct)}</b> of ${fmtInt(f2.wells)} wells, and oil recovered per cycle in <b>${fmtPct(f2.eur_down_pct)}</b>.`,
+    `Only <b>${fmtInt(b0.stats.steamed_wells)} of ${fmtInt(b0.stats.wells)}</b> ${esc(shortName(b0.name))} producers take steam through their own wellbore, against <b>${fmtInt(b1.stats.steamed_wells)} of ${fmtInt(b1.stats.wells)}</b> at ${esc(shortName(b1.name))}.`,
+    `Median steam-oil ratio of a steam-anchored cycle: <b>${fmtNum(b0.stats.median_cycle_sor)}</b> at ${esc(shortName(b0.name))}, <b>${fmtNum(b1.stats.median_cycle_sor)}</b> at ${esc(shortName(b1.name))}.`,
+    `<b>${fmtPct(t.cycles_negative_pct, 1)}</b> of priced cycles fail to pay back their steam; modelled NPV across all of them is <b>${fmtMoney(t.npv)}</b>.`,
+    `<b>${fmtPct(t.low_confidence_pct)}</b> of fitted cycles are too short or too irregular to trust and are left unpriced.`,
+  ];
+  $("home-findings").replaceChildren(...findings.map((h) => el(`<li>${h}</li>`)));
+
+  const sources = [
+    ["Petrinex public data", "Monthly oil, hours on and steam injection for every well", fmtMonth(m.data_end)],
+    ["AER ST53", "Steam and bitumen for the Cold Lake scheme (approval 8558)", fmtMonth(m.st53_through)],
+    ["EIA", "WTI spot price used for the stored economics", m.headline_wti.as_of],
+    ["EIA", "Latest WTI quote, for the what-if panel", m.latest_wti.as_of],
+  ];
+  $("home-sources").replaceChildren(...sources.map((r) => el(`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td></tr>`)));
+
+  renderHomeFigure();
+}
+
+function renderHomeFigure() {
+  const entry = state.wells.get(HOME_WELL) || [...state.wells.values()].find(({ well }) => figureCycle(well));
+  const pick = entry && figureCycle(entry.well);
+  if (!pick) { $("view-home").querySelector(".fig").hidden = true; return; }
+  const { well } = entry, { f, next } = pick;
+  const battery = state.batteries[entry.b];
+  const idx = (ym) => { const [y, mo] = ym.split("-").map(Number); const [y0, m0] = well.start.split("-").map(Number); return (y - y0) * 12 + (mo - m0); };
+  const steamStart = addMonths(f.start, -f.lead);
+  const lastOffset = Math.max(...f.sched.map(([o]) => o));
+  const steamEnd = addMonths(steamStart, lastOffset);
+  const peakOffset = f.sched.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const nextStart = addMonths(next.start, -next.lead);
+  const x = well.oil.map((_, k) => iso(addMonths(well.start, k)));
+
+  const traces = [
+    { x, y: well.oil, type: "scatter", mode: "lines+markers", line: { color: css("--raw"), width: 1 }, marker: { size: 4, color: css("--raw") },
+      hovertemplate: "%{x|%b %Y}: %{y:,.0f} m³ oil<extra></extra>" },
+    { x, y: well.steamM, type: "bar", yaxis: "y2", marker: { color: css("--series-3") }, hovertemplate: "%{x|%b %Y}: %{y:,.0f} m³ steam<extra></extra>" },
+  ];
+  for (const c of well.fits.filter((c) => c.model)) {
+    const ts = Array.from({ length: c.months }, (_, i) => i);
+    traces.push({ x: ts.map((i) => iso(addMonths(c.start, i))), y: ts.map((i) => predict(i, c.model, c.qi, c.di, c.b)), type: "scatter", mode: "lines",
+      line: { color: c === f ? css("--good") : css("--ink-3"), width: c === f ? 2.5 : 1.5 }, hovertemplate: `Cycle ${c.n} fit: %{y:,.0f} m³<extra></extra>` });
+  }
+  const band = (a, b, fill) => ({ type: "rect", xref: "x", yref: "paper", x0: iso(a), x1: iso(b), y0: 0, y1: 1, fillcolor: fill, opacity: 0.09, line: { width: 0 }, layer: "below" });
+  const shapes = [
+    band(steamStart, addMonths(steamEnd, 1), css("--series-3")),
+    band(addMonths(steamEnd, 1), f.start, css("--ink-3")),
+    band(f.start, addMonths(f.start, f.months), css("--good")),
+  ];
+  const callout = (n, at, y, yref, ay = -30) => ({ x: iso(at), y, xref: "x", yref, text: `<b>${n}</b>`, showarrow: true, arrowhead: 0, arrowwidth: 1,
+    arrowcolor: css("--ink-2"), ax: 0, ay, bgcolor: css("--surface"), bordercolor: css("--ink"), borderwidth: 1, borderpad: 3,
+    font: { family: css("--mono"), size: 11, color: css("--ink") } });
+  const steamAt = (ym) => well.steamM[idx(ym)] ?? 0;
+  const oilAt = (ym) => well.oil[idx(ym)] ?? 0;
+  const soakMid = addMonths(steamEnd, Math.max(1, Math.round(idx(f.start) - idx(steamEnd)) >> 1));
+  const annotations = [
+    callout(1, addMonths(steamStart, peakOffset), steamAt(addMonths(steamStart, peakOffset)), "y2"),
+    callout(2, soakMid, oilAt(soakMid), "y"),
+    callout(3, f.start, f.qi, "y", -24),
+    callout(4, addMonths(f.start, Math.floor(f.months / 2)), predict(Math.floor(f.months / 2), f.model, f.qi, f.di, f.b), "y"),
+    callout(5, nextStart, steamAt(nextStart), "y2"),
+    ...[["Oil, m³/month", 1], ["Steam, m³", 0.27]].map(([text, y]) => ({ x: 0, xref: "paper", y, yref: "paper", xanchor: "left", yanchor: "top", text, showarrow: false, font: { size: 10, color: css("--ink-3") } })),
+  ];
+  const ax = { gridcolor: css("--grid"), linecolor: css("--axis"), zerolinecolor: css("--axis"), rangemode: "tozero", tickformat: "~s" };
+  plot("home-fig", traces, baseLayout({ shapes, annotations, hovermode: "closest", bargap: 0.25, margin: { l: 50, r: 14, t: 26, b: 28 },
+    yaxis: { ...ax, domain: [0.36, 1] }, yaxis2: { ...ax, domain: [0, 0.27] } }));
+
+  $("home-fig-well").innerHTML = `<a href="#/well/${encodeURIComponent(well.id)}">${esc(well.id)}</a> · ${esc(battery.battery)}`;
+  const items = [
+    ["Steam", `${fmtInt(f.steam)} m³ injected over ${lastOffset + 1} months from ${fmtMonth(steamStart)}.`],
+    ["Soak and ramp-up", `The well heats and comes back on; ${f.lead} months from first steam to peak.`],
+    ["Peak", `${fmtInt(f.qi)} m³/month in ${fmtMonth(f.start)}. The cycle's decline is fitted from here.`],
+    ["Decline", `${f.model[0].toUpperCase()}${f.model.slice(1)} fit, R² ${fmtNum(f.r2)}: ${fmtInt(f.eur)} m³ over ${f.months} months for a steam-oil ratio of ${fmtNum(f.sor)}.`],
+    ["Re-steam", `Next steam job from ${fmtMonth(nextStart)} starts cycle ${next.n}.`],
+  ];
+  $("home-callouts").replaceChildren(...items.map(([k, v], i) => el(`<li><span class="co-n">${i + 1}</span><b>${esc(k)}.</b> ${esc(v)}</li>`)));
+  $("home-fig-note").textContent = `Each steam job is its own cycle with its own decline and economics. This one cost ${fmtMoney(f.steam * steamCostPerM3(baseAssumptions()))} in steam and returned an NPV of ${fmtMoney(f.npv)}. Thin grey lines are the well's other fitted cycles.`;
+}
+
+function lookupWell(e) {
+  e.preventDefault();
+  const q = $("home-uwi").value.trim().toUpperCase().replace(/[\s\/-]/g, "");
+  if (!q) return;
+  const ids = [...state.wells.keys()];
+  const hit = ids.find((id) => id === q) || ids.find((id) => id.includes(q));
+  if (hit) location.hash = `#/well/${encodeURIComponent(hit)}`;
+  else $("home-lookup-msg").textContent = `No analyzed well matches “${$("home-uwi").value.trim()}”.`;
+}
+
+// ======================================================================
 // Routing + shell
 // ======================================================================
 function route() {
-  const hash = location.hash || "#/overview";
+  const hash = location.hash || "#/home";
   const legacy = hash.match(/^#well=([^&]+)/);
   if (legacy) { location.replace(`#/well/${legacy[1]}`); return; }
-  const [, view = "overview", arg] = hash.match(/^#\/([^/]+)\/?(.*)$/) || [];
-  state.view = ["overview", "well", "cycles", "screen", "method"].includes(view) ? view : "overview";
+  const [, view = "home", arg] = hash.match(/^#\/([^/]+)\/?(.*)$/) || [];
+  state.view = ["home", "overview", "well", "cycles", "screen", "method"].includes(view) ? view : "home";
   if (state.view === "well" && arg) {
     const id = decodeURIComponent(arg);
     const entry = state.wells.get(id);
@@ -576,6 +704,7 @@ function route() {
   render();
 }
 function render() {
+  if (state.view === "home") renderHome();
   if (state.view === "overview") renderOverview();
   if (state.view === "well") { renderWellBrowser(); renderWellPane(); }
   if (state.view === "cycles") renderCycles();
@@ -597,6 +726,9 @@ async function main() {
   state.batteries = await Promise.all(meta.batteries.map(async (b) => (await fetch(`data/${b.file}`)).json()));
   state.batteries.forEach((b, bi) => b.wells.forEach((w) => state.wells.set(w.id, { well: w, b: bi })));
   renderShell();
+  $("home-uwi-list").replaceChildren(...[...state.wells.keys()].sort().map((id) => el(`<option value="${id}">`)));
+  $("home-lookup").addEventListener("submit", lookupWell);
+  $("home-uwi").addEventListener("input", () => { $("home-lookup-msg").textContent = ""; });
 
   $("wl-search").addEventListener("input", (e) => { state.wl.query = e.target.value; renderWellBrowser(); });
   $("wl-sort").addEventListener("change", (e) => { state.wl.sort = e.target.value; renderWellBrowser(); });
