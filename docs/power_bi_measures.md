@@ -2,6 +2,8 @@
 
 DAX measures for the companion report, built against `fact_cycle` (imported from `bi_exports/`). Written here first so the report itself stays reviewable in a diff, Power BI Desktop's own file format isn't.
 
+The Power Query code for all four tables is in [`powerbi/queries/`](../powerbi/queries/). Each reads its CSV from `bi_exports/` by absolute path, so after cloning the repo somewhere else, change the path in each query's `Source` line (Transform data → Advanced Editor).
+
 Relationships (Model view): `dim_battery[Battery]` → `fact_cycle[Battery]` (1:many), `dim_well[WellID]` → `fact_cycle[WellID]` (1:many), both single-direction filtering, fact table on the many side. Classic star, `fact_cycle` doesn't need to go through `dim_well` to reach `dim_battery`.
 
 `fact_well_month` (one row per analyzed well per month: `OilM3`, `HoursOn`, `SteamM3`, `Uptime`) joins the same way: `dim_battery[Battery]` → `fact_well_month[Battery]` and `dim_well[WellID]` → `fact_well_month[WellID]`, both 1:many. Mark `Month` as a date column; there's no relationship between the two fact tables, they meet only through the dimensions.
